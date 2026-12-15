@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>My Academic Performance</h1>
+  <p>Real-time analytics calculated from your verified quiz, coding, daily task, and internal mark records.</p>
+ </div>
+</div>
+
+<div class="stats">
+ <div class="stat-card purple"><div class="stat-icon"><i data-lucide="zap"></i></div><div><span>Total XP</span><h3>{{xp}}</h3></div></div>
+ <div class="stat-card blue"><div class="stat-icon"><i data-lucide="sparkles"></i></div><div><span>Quiz Accuracy</span><h3>{{(q_acc|string + '%') if q_acc is not none else 'N/A'}}</h3></div></div>
+ <div class="stat-card green"><div class="stat-icon"><i data-lucide="code-2"></i></div><div><span>Coding Accuracy</span><h3>{{(c_acc|string + '%') if c_acc is not none else 'N/A'}}</h3></div></div>
+ <div class="stat-card yellow"><div class="stat-icon"><i data-lucide="check-square"></i></div><div><span>Daily Task Rate</span><h3>{{(t_rate|string + '%') if t_rate is not none else 'N/A'}}</h3></div></div>
+</div>
+
+<section>
+ <h2>Internal Examination Marks</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Subject</th><th>Exam</th><th>Marks Obtained</th><th>Max Marks</th></tr></thead>
+   <tbody>
+    {% for m in marks %}
+    <tr><td><strong>{{m.subject_name}}</strong></td><td>{{m.exam_name}}</td><td>{{m.marks_obtained}}</td><td>{{m.max_marks}}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">No internal marks recorded yet.</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% endblock %}

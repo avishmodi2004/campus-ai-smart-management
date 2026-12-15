@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Achievements &amp; XP History</h1>
+  <p>Unlock badges as you complete quizzes, coding challenges, and daily tasks.</p>
+ </div>
+</div>
+
+<div class="stats">
+ {% for a in all_ach %}
+  <div class="stat-card {{'green' if a.id in unlocked else 'purple'}}" style="opacity:{{1 if a.id in unlocked else 0.65}}">
+   <div class="stat-icon"><i data-lucide="{{a.icon or 'award'}}"></i></div>
+   <div>
+    <span>{{a.title}} ({{a.xp_threshold}} XP)</span>
+    <div class="muted" style="font-size:12px">{{a.description}}</div>
+    <span class="badge {{'green' if a.id in unlocked else 'yellow'}}" style="margin-top:6px">{{'Unlocked' if a.id in unlocked else 'Locked'}}</span>
+   </div>
+  </div>
+ {% endfor %}
+</div>
+
+<section>
+ <h2>XP Transaction History</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Source</th><th>Reference</th><th>XP</th><th>Date</th></tr></thead>
+   <tbody>
+    {% for x in xp_hist %}
+    <tr><td>{{x.source|title}}</td><td>#{{x.ref_id}}</td><td><span class="badge green">+{{x.xp}} XP</span></td><td class="muted">{{x.created_at}}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">No XP earned yet.</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% endblock %}

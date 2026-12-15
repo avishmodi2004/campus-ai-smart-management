@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Teacher Tests &amp; Alerts</h1>
+  <p>AI-converted MCQ &amp; Written tests with deadline tracking and Class Teacher alerts.</p>
+ </div>
+ {% if u.role=='student' and class_teacher %}
+  <span class="badge purple">Class Teacher: {{class_teacher}}</span>
+ {% endif %}
+</div>
+
+{% if u.role in ('admin','teacher') %}
+<div class="grid-2">
+ <section>
+  <h2>Upload / Create Test (AI MCQ &amp; Written)</h2>
+  <form method="post" enctype="multipart/form-data" style="display:grid;gap:10px">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="create_test">
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+    <select name="semester" required>{% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}</select>
+    <input name="subject_name" placeholder="Subject Name" required>
+    <input type="number" name="deadline_hours" value="24" min="1" max="720" placeholder="Hours" title="Deadline in hours" required>
+   </div>
+   <input name="title" placeholder="Test Title (e.g. Unit 1 Assessment)" required>
+   <input type="file" name="test_file" accept=".pdf">
+   <textarea name="raw_content" rows="4" placeholder="Paste test questions here (mark 'written' or 'mcq' — AI will convert automatically)..."></textarea>
+   <button type="submit"><i data-lucide="sparkles" style="width:15px;height:15px"></i> Convert &amp; Publish Test</button>
+  </form>
+ </section>
+
+ <section>
+  <h2>Assign Class Teacher (Per Semester)</h2>
+  <form method="post" style="display:grid;gap:10px">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="assign_class_teacher">
+   <select name="semester" required>{% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}</select>
+   <select name="teacher_id" required>{% for t in teachers %}<option value="{{t.id}}">{{t.name}} ({{t.id}})</option>{% endfor %}</select>
+   <button type="submit" class="outline">Save Class Teacher</button>
+  </form>
+
+  <h2 style="margin-top:18px"><i data-lucide="bell" style="width:16px;height:16px;color:#BE123C"></i> Missed Deadline Alerts</h2>
+  {% for a in alerts %}
+   <div style="padding:8px 12px;background:#FCE4EF;border:1px solid #F9A8D4;border-radius:10px;margin-bottom:6px;font-size:12.5px;color:#BE123C">{{a.message}}</div>
+  {% else %}
+   <p class="muted">No missed-test alerts yet.</p>
+  {% endfor %}
+ </section>
+</div>
+{% endif %}
+
+{% if active_test %}
+<section>
+ <h2>{{active_test.title}} ({{active_test.subject_name}} · {{active_test.total_marks}} Marks)</h2>
+ <form method="post" style="display:grid;gap:12px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="submit_test">
+  <input type="hidden" name="test_id" value="{{active_test.id}}">
+  {% for q in active_qs %}
+   <div style="padding:14px;background:#fff;border:1px solid var(--border);border-radius:12px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+     <strong>Q{{loop.index}}. {{q.question_text}}</strong>
+     <span class="badge purple">{{q.qtype|upper}} · {{q.marks}}m</span>
+    </div>
+    {% set opts = q.options_json|fromjson if q.options_json else [] %}
+    {% if q.qtype=='mcq' and opts %}
+     {% for opt in opts %}
+      <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:4px"><input type="radio" name="q_{{q.id}}" value="{{opt}}"><span>{{opt}}</span></label>
+     {% endfor %}
+    {% else %}
+     <textarea name="q_{{q.id}}" rows="3" placeholder="Write your answer here..." style="width:100%;margin-top:6px"></textarea>
+    {% endif %}
+   </div>
+  {% endfor %}
+  {% if u.role=='student' %}<button type="submit">Submit Test</button>{% endif %}
+  <a class="btn outline" href="/academic/teacher-tests">Back to Tests</a>
+ </form>
+</section>
+{% else %}
+<section>
+ <h2>Assigned Tests</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Title</th><th>Subject</th><th>Sem</th><th>Marks</th><th>Deadline</th><th>Teacher</th><th>Action</th></tr></thead>
+   <tbody>
+    {% for t in tests %}
+    <tr>
+     <td><strong>{{t.title}}</strong></td>
+     <td>{{t.subject_name}}</td>
+     <td>Sem {{t.semester}}</td>
+     <td>{{t.total_marks}}</td>
+     <td>{{t.deadline_hours}}h</td>
+     <td>{{t.teacher_name}}</td>
+     <td><a class="btn sm" href="/academic/teacher-tests?test_id={{t.id}}">{{'Attempt' if u.role=='student' else 'View'}}</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No teacher tests assigned yet.</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% endif %}
+{% endblock %}

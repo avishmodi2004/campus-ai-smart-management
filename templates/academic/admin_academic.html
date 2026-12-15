@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Admin Academic Panel</h1>
+  <p>Configure AI provider, performance weights, question bank, and coding challenges.</p>
+ </div>
+</div>
+
+<div class="grid-2">
+ <section>
+  <h2>AI &amp; Performance Configuration</h2>
+  <form method="post" style="display:grid;gap:10px">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="save_config">
+   <label class="field">Gemini API Key<input type="password" name="gemini_api_key" value="{{cfg.get('gemini_api_key','')}}" placeholder="AIza..."></label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <label class="field">Quiz Weight %<input type="number" name="weight_quiz" value="{{cfg.get('weight_quiz','30')}}"></label>
+    <label class="field">Practice Weight %<input type="number" name="weight_practice" value="{{cfg.get('weight_practice','30')}}"></label>
+    <label class="field">Coding Weight %<input type="number" name="weight_coding" value="{{cfg.get('weight_coding','25')}}"></label>
+    <label class="field">Daily Task Weight %<input type="number" name="weight_daily" value="{{cfg.get('weight_daily','15')}}"></label>
+   </div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button type="submit">Save Configuration</button>
+    <button type="button" class="outline" onclick="testGemini()">Test API Connection</button>
+   </div>
+   <p id="geminiTestStatus" class="muted" style="margin:0"></p>
+  </form>
+ </section>
+<script>
+async function testGemini(){
+ const st=document.getElementById('geminiTestStatus');
+ st.textContent='Testing Gemini API connection...';
+ const r=await fetch('/academic/api/test-gemini',{method:'POST',headers:{'X-CSRF-Token':'{{csrf_token()}}'}});
+ const d=await r.json();
+ st.textContent=d.message;
+ st.style.color=d.ok?'#15803D':'#BE123C';
+}
+</script>
+
+ <section>
+  <h2>Add Coding Challenge</h2>
+  <form method="post" style="display:grid;gap:10px">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="add_challenge">
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <select name="language"><option>Python</option><option>Java</option><option>C</option><option>C++</option><option>JavaScript</option><option>SQL</option><option>HTML</option><option>CSS</option><option>React</option></select>
+    <select name="difficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select>
+   </div>
+   <input name="title" placeholder="Challenge Title" required>
+   <textarea name="prompt" rows="2" placeholder="Problem statement..." required></textarea>
+   <textarea name="starter_code" rows="2" placeholder="Starter code (optional)"></textarea>
+   <input name="hint" placeholder="AI Hint (optional)">
+   <button type="submit">Add Challenge</button>
+  </form>
+ </section>
+</div>
+
+<section>
+ <h2>Add Question to Bank</h2>
+ <form method="post" style="display:grid;gap:10px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="add_question">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+   <select name="subject_id" required>{% for s in subjects %}<option value="{{s.id}}">Sem {{s.semester}} · {{s.name}}</option>{% endfor %}</select>
+   <select name="qtype"><option value="mcq">MCQ</option><option value="tf">True/False</option><option value="output">Output</option><option value="fill">Fill Blank</option></select>
+   <select name="difficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select>
+   <input name="topic" placeholder="Topic">
+  </div>
+  <input name="question_text" placeholder="Question text" required>
+  <input name="options_json" placeholder='Options JSON e.g. ["A","B","C","D"]'>
+  <input name="answer_key" placeholder="Exact Answer Key" required>
+  <input name="explanation" placeholder="Explanation">
+  <button type="submit">Add Question</button>
+ </form>
+</section>
+{% endblock %}

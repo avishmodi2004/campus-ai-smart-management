@@ -1,0 +1,919 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<!-- ==================== OVERVIEW / DASHBOARD ==================== -->
+<div class="page" id="overview">
+ <div class="page-header">
+  <div>
+   <h1>Welcome back, {{u.name}}! 👋</h1>
+   <p>Manage your campus activities, attendance, timetable and more from here.</p>
+  </div>
+  <span class="date-pill"><i data-lucide="calendar" style="width:15px;height:15px;color:var(--primary)"></i> {{today}}</span>
+ </div>
+
+ <div class="stats">
+  {% if u.role=='admin' %}
+   <div class="stat-card blue">
+    <div class="stat-icon"><i data-lucide="users"></i></div>
+    <div><span>Total Students</span><h3>{{users|selectattr('role','equalto','student')|list|length}}</h3></div>
+   </div>
+   <div class="stat-card purple">
+    <div class="stat-icon"><i data-lucide="user-check"></i></div>
+    <div><span>Total Teachers</span><h3>{{users|selectattr('role','equalto','teacher')|list|length}}</h3></div>
+   </div>
+  {% endif %}
+  <div class="stat-card green">
+   <div class="stat-icon"><i data-lucide="presentation"></i></div>
+   <div><span>Class Sessions</span><h3>{{classes|length}}</h3></div>
+  </div>
+  <div class="stat-card yellow">
+   <div class="stat-icon"><i data-lucide="clipboard-check"></i></div>
+   <div><span>{% if u.role=='student' %}Attendance %{% else %}Attendance Records{% endif %}</span><h3>{% if u.role=='student' %}{{attendance_pct}}%{% else %}{{records|length}}{% endif %}</h3></div>
+  </div>
+ </div>
+
+ <h2 style="font-family:'Poppins','Inter',sans-serif;font-size:16px;margin:0 0 12px;color:var(--text-primary)">Quick Actions</h2>
+ <div class="quick-actions">
+  {% if u.role=='admin' %}
+   <a class="qa-btn" href="#students"><div class="qa-icon blue"><i data-lucide="user-plus"></i></div>Register Student</a>
+   <a class="qa-btn" href="#teachers"><div class="qa-icon purple"><i data-lucide="user-cog"></i></div>Register Teacher</a>
+   <a class="qa-btn" href="#classes"><div class="qa-icon green"><i data-lucide="play-circle"></i></div>Class Sessions</a>
+   <a class="qa-btn" href="#notices"><div class="qa-icon pink"><i data-lucide="megaphone"></i></div>Publish Notice</a>
+   <a class="qa-btn" href="#timetable"><div class="qa-icon yellow"><i data-lucide="calendar-clock"></i></div>Timetable</a>
+   <a class="qa-btn" href="#holidays"><div class="qa-icon purple"><i data-lucide="calendar-days"></i></div>Add Holiday</a>
+  {% else %}
+   <a class="qa-btn" href="#classes"><div class="qa-icon green"><i data-lucide="presentation"></i></div>Class Sessions</a>
+   <a class="qa-btn" href="#attendance"><div class="qa-icon blue"><i data-lucide="clipboard-check"></i></div>Attendance</a>
+   <a class="qa-btn" href="#timetable"><div class="qa-icon yellow"><i data-lucide="calendar-clock"></i></div>Timetable</a>
+   <a class="qa-btn" href="#notices"><div class="qa-icon pink"><i data-lucide="megaphone"></i></div>Notices</a>
+   <a class="qa-btn" href="#holidays"><div class="qa-icon purple"><i data-lucide="calendar-days"></i></div>Holidays</a>
+  {% endif %}
+ </div>
+
+ <div class="grid-2">
+  <section>
+   <h2><i data-lucide="activity" style="width:18px;height:18px;color:var(--primary)"></i> Live Classes &amp; Recent Notices</h2>
+   {% for x in classes if x.active and x.day==today %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px">
+     <div><strong>{{x.subject}}</strong><div class="muted">{{x.teacher_name}} · Semester {{x.semester}}</div></div>
+     <span class="badge green">Live</span>
+    </div>
+   {% else %}
+    <p class="muted" style="margin:0 0 12px">No active classes right now.</p>
+   {% endfor %}
+   {% for n in notices[:3] %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-top:8px">
+     <div><strong>{{n.title}}</strong><div class="muted">{{n.created}} · {{n.audience}}</div></div>
+     {% if n.important %}<span class="badge red">Important</span>{% else %}<span class="badge blue">Notice</span>{% endif %}
+    </div>
+   {% endfor %}
+  </section>
+
+  <section style="padding:14px">
+   <img src="/static/ips-campus.png" alt="IPS Academy" style="width:100%;height:220px;object-fit:cover;border-radius:12px;display:block">
+   <div style="padding:10px 4px 2px;display:flex;justify-content:space-between;align-items:center">
+    <div><strong>IPS Academy</strong><div class="muted">School of Computer Application</div></div>
+    <span class="badge purple">Smart Campus</span>
+   </div>
+  </section>
+ </div>
+</div>
+
+<!-- ==================== ADMIN: STUDENTS & TEACHERS ==================== -->
+{% if u.role=='admin' %}
+{% for role in ['student','teacher'] %}
+<div class="page" id="{{role}}s">
+ <div class="page-header">
+  <div>
+   <h1>{{role|title}}s</h1>
+   <p>Manage, search and maintain {{role}} records.</p>
+  </div>
+ </div>
+
+ <section>
+  <h2><i data-lucide="user-plus" style="width:18px;height:18px;color:var(--primary)"></i> Register {{role|title}}</h2>
+  <form method="post" enctype="multipart/form-data">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="page" value="{{role}}s">
+   <input type="hidden" name="action" value="add">
+   <input type="hidden" name="role" value="{{role}}">
+   <div class="form-grid">
+    <input name="id" placeholder="Unique ID" required>
+    <input name="name" placeholder="Full name" required>
+    <input type="email" name="email" placeholder="Email address" required>
+    <input name="semester" placeholder="Semester" required>
+    <input name="password" type="password" placeholder="Password" required>
+   </div>
+   <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:start;width:100%;margin-top:6px">
+    <label class="field">Passport-size photo
+     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onchange="previewImage(this)">
+     <img hidden style="width:84px;height:108px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">
+    </label>
+    <label class="field">ID card image
+     <input type="file" name="id_card" accept="image/jpeg,image/png,image/webp" onchange="previewImage(this)">
+     <img hidden style="width:150px;height:96px;object-fit:contain;border-radius:10px;border:1px solid var(--border)">
+    </label>
+   </div>
+   <button type="submit"><i data-lucide="plus" style="width:16px;height:16px"></i> Register {{role|title}}</button>
+  </form>
+ </section>
+
+ {% if u.role=='admin' %}
+ <section>
+  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
+  <form method="post" enctype="multipart/form-data">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="upload_timetable">
+   <input name="semester" placeholder="Semester (e.g. 5)" required>
+   <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
+   <input type="file" name="timetable_file" accept=".pdf,image/*" required>
+   <button type="submit">Upload Timetable</button>
+  </form>
+ </section>
+ {% endif %}
+
+ {% if timetable_files %}
+ <section>
+  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
+  {% for tf in timetable_files %}
+   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
+    <div style="display:flex;gap:8px">
+     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
+     {% if u.role=='admin' %}
+     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
+     {% endif %}
+    </div>
+   </div>
+  {% endfor %}
+ </section>
+ {% endif %}
+
+ <section>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+   <h2 style="margin:0"><i data-lucide="users" style="width:18px;height:18px;color:var(--primary)"></i> {{role|title}} Directory</h2>
+   <input placeholder="Search by ID, name or semester..." oninput="filterRows(this)" style="min-width:260px">
+  </div>
+  <div class="table-wrap">
+   <table>
+    <thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>ID Card</th><th>Semester</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+     {% for x in users if x.role==role %}
+     <tr>
+      <td>{% if x.has_photo %}<img src="{{url_for('profile_image',kind='photo',uid=x.id)}}" style="width:52px;height:66px;object-fit:cover;border-radius:8px;border:1px solid var(--border)" alt="Profile photo">{% else %}<span class="muted">No photo</span>{% endif %}</td>
+      <td><strong>{{x.id}}</strong></td>
+      <td>{{x.name}}<div class="muted" style="font-size:12px">{{x.email or ''}}</div></td>
+      <td>{% if x.has_card %}<a target="_blank" rel="noopener" href="{{url_for('profile_image',kind='id_card',uid=x.id)}}"><img src="{{url_for('profile_image',kind='id_card',uid=x.id)}}" style="width:96px;height:60px;object-fit:contain;border-radius:6px" alt="View ID card"></a>{% else %}<span class="muted">Not uploaded</span>{% endif %}</td>
+      <td>{{x.semester}}</td>
+      <td><span class="badge green">Active</span></td>
+      <td>
+       <details style="margin-bottom:6px">
+        <summary>Edit details</summary>
+        <form method="post" enctype="multipart/form-data" style="margin-top:8px">
+         <input type="hidden" name="csrf" value="{{csrf_token()}}">
+         <input type="hidden" name="page" value="{{role}}s">
+         <input type="hidden" name="action" value="edit">
+         <input type="hidden" name="id" value="{{x.id}}">
+         <input name="name" value="{{x.name}}" required>
+         <input type="email" name="email" value="{{x.email or ''}}" placeholder="Email address" required>
+         <input name="semester" value="{{x.semester}}" required>
+         <input name="password" type="password" placeholder="New password (optional)">
+         <div style="display:flex;gap:12px;flex-wrap:wrap;width:100%">
+          <label class="field">Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onchange="previewImage(this)"><img hidden style="width:72px;height:92px;object-fit:cover;border-radius:8px"></label>
+          <label class="field">ID card<input type="file" name="id_card" accept="image/jpeg,image/png,image/webp" onchange="previewImage(this)"><img hidden style="width:120px;height:76px;object-fit:contain"></label>
+         </div>
+         <button class="sm">Save</button>
+        </form>
+       </details>
+       <form method="post" onsubmit="return confirm('Delete this {{role}} account?')">
+        <input type="hidden" name="csrf" value="{{csrf_token()}}">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" value="{{x.id}}">
+        <button class="danger sm">Delete</button>
+       </form>
+      </td>
+     </tr>
+     {% endfor %}
+    </tbody>
+   </table>
+  </div>
+ </section>
+</div>
+{% endfor %}
+
+<!-- ==================== ADMIN: CAMPUS ASSISTANT ==================== -->
+<div class="page" id="chatbot">
+ <div class="page-header">
+  <div>
+   <h1>Campus Assistant <span class="badge purple">AI</span></h1>
+   <p>Your AI-powered campus helper. Ask about students, teachers, or semesters.</p>
+  </div>
+  <button type="button" class="outline sm" onclick="document.getElementById('chatlog').innerHTML='<p class=\'muted\'>Chat cleared. Ask anything about students or teachers!</p>'"><i data-lucide="trash-2" style="width:14px;height:14px"></i> Clear Chat</button>
+ </div>
+
+ <section>
+  <div id="chatlog" aria-live="polite" style="min-height:260px;max-height:58vh;overflow:auto;background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px">
+   <div style="display:flex;gap:10px;align-items:flex-start">
+    <div style="width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,var(--primary),#9F67FF);color:#fff;display:grid;place-items:center;flex-shrink:0"><i data-lucide="bot" style="width:18px;height:18px"></i></div>
+    <div style="background:var(--bg-main);border:1px solid var(--border);padding:12px 16px;border-radius:14px;max-width:78%">
+     <strong>Hello! I am Campus Assistant</strong>
+     <p class="muted" style="margin:4px 0 0">How can I help you today? Try searching by name, ID, or semester.</p>
+    </div>
+   </div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+   <button type="button" class="outline sm" onclick="askCampus('Show all students')">Show all students</button>
+   <button type="button" class="outline sm" onclick="askCampus('Show all teachers')">Show all teachers</button>
+   <button type="button" class="outline sm" onclick="askCampus('How many students are registered?')">Student count</button>
+  </div>
+  <form id="chatForm" style="display:flex;gap:10px">
+   <input id="chatQuestion" style="flex:1;min-width:0" maxlength="300" required placeholder="Ask anything about your campus...">
+   <button type="submit"><i data-lucide="send" style="width:16px;height:16px"></i> Send</button>
+  </form>
+ </section>
+</div>
+<script>
+function chatText(parent,tag,value){const e=document.createElement(tag);e.textContent=value;parent.appendChild(e);return e;}
+async function askCampus(q){
+ if(!q.trim())return;
+ const log=document.getElementById('chatlog');
+ const user=document.createElement('div');
+ user.style.cssText='align-self:flex-end;background:linear-gradient(135deg,var(--primary),#8B5CF6);color:#fff;padding:10px 15px;border-radius:14px;max-width:75%;font-size:14px';
+ user.textContent=q;
+ log.appendChild(user);
+ const answer=document.createElement('div');
+ answer.style.cssText='align-self:flex-start;background:var(--bg-main);border:1px solid var(--border);padding:12px 16px;border-radius:14px;max-width:85%;width:100%';
+ log.appendChild(answer);
+ const status=chatText(answer,'p','Searching campus records…');
+ status.style.margin='0';
+ try{
+  const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'{{csrf_token()}}'},body:JSON.stringify({question:q})});
+  const data=await res.json();
+  status.textContent=data.message;
+  for(const r of data.records||[]){
+   const card=document.createElement('div');
+   card.style.cssText='display:flex;gap:14px;padding:12px;margin-top:10px;background:#fff;border:1px solid var(--border);border-radius:12px;align-items:start';
+   answer.appendChild(card);
+   if(r.photo){const img=document.createElement('img');img.src=r.photo;img.alt='Profile photo';img.style.cssText='width:68px;height:88px;object-fit:cover;border-radius:8px';card.appendChild(img);}
+   const info=document.createElement('div');card.appendChild(info);
+   chatText(info,'strong',r.name);
+   chatText(info,'p',r.role+' · ID: '+r.id+' · Semester: '+(r.semester||'Not assigned'));
+   if(r.attendance_records!==null)chatText(info,'p','Attendance records: '+r.attendance_records);
+   if(r.class_sessions!==null)chatText(info,'p','Class sessions: '+r.class_sessions);
+   if(r.card){const a=chatText(info,'a','View ID card');a.href=r.card;a.target='_blank';a.rel='noopener';}
+  }
+ }catch(e){status.textContent='Unable to search. Please try again.';}
+ log.scrollTop=log.scrollHeight;
+}
+document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('chatQuestion');askCampus(input.value);input.value='';});
+</script>
+
+<!-- ==================== ADMIN: SETTINGS ==================== -->
+<div class="page" id="settings">
+ <a class="back-link" href="#overview"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Back to Dashboard</a>
+ <section>
+  <h2><i data-lucide="settings" style="width:18px;height:18px;color:var(--primary)"></i> Admin Settings</h2>
+  <form method="post" enctype="multipart/form-data" class="grid-2">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="settings">
+   <div style="text-align:center;padding:28px;border:1px solid var(--border);border-radius:16px;background:#fff">
+    <div style="position:relative;display:inline-block">
+     <img id="adminAvatar" src="{{url_for('profile_image',kind='photo',uid=u.id) if u.photo else '/static/ips-campus.png'}}" style="width:124px;height:124px;border-radius:50%;object-fit:cover;border:4px solid var(--bg-header);box-shadow:var(--shadow-sm)">
+     <label for="adminPhotoInput" style="position:absolute;right:2px;bottom:2px;background:var(--primary);color:#fff;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow-sm)" title="Change photo"><i data-lucide="camera" style="width:16px;height:16px"></i></label>
+     <input id="adminPhotoInput" type="file" name="photo" accept="image/jpeg,image/png,image/webp" hidden onchange="if(this.files[0])document.getElementById('adminAvatar').src=URL.createObjectURL(this.files[0])">
+    </div>
+    <h3 style="margin:14px 0 4px">{{u.name}}</h3>
+    <p class="muted" style="margin:0">@{{u.username}}</p>
+   </div>
+   <div class="settings-form" style="max-width:none">
+    <label>Admin Username *<input name="username" value="{{u.username}}" required></label>
+    <label>Admin Name *<input name="name" value="{{u.name}}" required maxlength="100"></label>
+    <strong style="margin-top:4px;font-size:14px">Change Password</strong>
+    <div class="pw-wrap"><input type="password" name="current_password" placeholder="Current Password" required autocomplete="current-password"><button type="button" class="pw-eye" onclick="togglePw(this)"><i data-lucide="eye" style="width:16px;height:16px"></i></button></div>
+    <div class="pw-wrap"><input type="password" name="new_password" placeholder="New Password (optional)" minlength="10" autocomplete="new-password"><button type="button" class="pw-eye" onclick="togglePw(this)"><i data-lucide="eye" style="width:16px;height:16px"></i></button></div>
+    <div class="pw-wrap"><input type="password" name="confirm_password" placeholder="Confirm New Password" autocomplete="new-password"><button type="button" class="pw-eye" onclick="togglePw(this)"><i data-lucide="eye" style="width:16px;height:16px"></i></button></div>
+    <button style="width:100%"><i data-lucide="save" style="width:16px;height:16px"></i> Save Changes</button>
+   </div>
+  </form>
+ </section>
+</div>
+{% endif %}
+
+<!-- ==================== CLASS SESSIONS ==================== -->
+<div class="page" id="classes">
+ <div class="page-header">
+  <div>
+   <h1>Class Sessions</h1>
+   <p>Start, end and monitor ongoing classes.</p>
+  </div>
+ </div>
+
+ {% if u.role=='teacher' %}
+ <section>
+  <h2><i data-lucide="play-circle" style="width:18px;height:18px;color:var(--primary)"></i> Start a New Class</h2>
+  <form method="post">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="start">
+   <input name="subject" placeholder="Subject" required>
+   <input name="semester" placeholder="Semester" required>
+   <button type="submit"><i data-lucide="play" style="width:15px;height:15px"></i> Start Class</button>
+  </form>
+ </section>
+ {% endif %}
+
+ {% if u.role=='student' %}
+ <section id="facePanel" hidden>
+  <h2><i data-lucide="scan-face" style="width:18px;height:18px;color:var(--primary)"></i> Live Face &amp; Liveness Scanner</h2>
+  <p class="muted">Registered Student ID: <strong>{{u.id}}</strong> · Align your face inside the frame and follow the eye movement prompts.</p>
+  <div style="position:relative;max-width:480px;border-radius:16px;overflow:hidden;border:2px solid var(--primary);box-shadow:var(--shadow-md)">
+   <video id="faceVideo" autoplay playsinline muted style="width:100%;display:block"></video>
+   <div style="position:absolute;inset:15% 25%;border:3px solid #22C55E;border-radius:20px;pointer-events:none"></div>
+  </div>
+  <p id="faceStatus" aria-live="polite" style="font-weight:600;color:var(--primary);margin:12px 0"></p>
+  <button type="button" class="danger sm" onclick="stopFace()"><i data-lucide="square" style="width:14px;height:14px"></i> Stop Camera</button>
+ </section>
+ <script>
+ let faceStream, scanRun=0;
+ function stopFace(){scanRun++;if(faceStream)faceStream.getTracks().forEach(t=>t.stop());faceStream=null;document.getElementById('faceVideo').srcObject=null;}
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ async function startFace(id){stopFace();const run=scanRun,panel=document.getElementById('facePanel'),status=document.getElementById('faceStatus'),v=document.getElementById('faceVideo');panel.hidden=false;panel.scrollIntoView({behavior:'smooth'});try{
+ const r=await fetch('/api/face-challenge',{method:'POST',headers:{'X-CSRF-Token':'{{csrf_token()}}'}}),d=await r.json();if(!r.ok)throw Error(d.message);const stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(run!==scanRun){stream.getTracks().forEach(t=>t.stop());return;}faceStream=stream;v.srcObject=stream;await v.play();
+ const frames=[];let baseline=0;const first=d.direction===1?'LEFT':'RIGHT',second=d.direction===1?'RIGHT':'LEFT';
+ const prompts=['Look straight at the camera','Move only your eyes '+first,'Look straight','Move only your eyes '+second,'Look straight for final scan'];
+ for(let step=0;step<prompts.length;step++){const end=Date.now()+10000;let accepted=false;status.textContent=prompts[step]+' · 10 seconds';await wait(1800);while(Date.now()<end){if(run!==scanRun)return;status.textContent=prompts[step]+' · '+Math.ceil((end-Date.now())/1000)+' seconds';const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.85));const f=new FormData();f.append('token',d.token);f.append('step',step);f.append('baseline',baseline);f.append('frame',blob,'frame.jpg');const res=await fetch('/api/eye-check',{method:'POST',headers:{'X-CSRF-Token':'{{csrf_token()}}'},body:f}),result=await res.json();if(!res.ok)throw Error(result.message);if(result.ok){if(step===0)baseline=result.baseline;frames.push(blob);accepted=true;break;}await wait(350);}if(!accepted)throw Error('Eye movement not detected. Click Scan face to retry.');status.textContent='Step verified';await wait(700);}
+ if(run!==scanRun)return;faceStream.getTracks().forEach(t=>t.stop());faceStream=null;v.srcObject=null;status.textContent='Verifying registered face and eye movements…';const f=new FormData();f.append('token',d.token);f.append('class_id',id);if(navigator.geolocation){try{const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:8000}));f.append('lat',pos.coords.latitude);f.append('lon',pos.coords.longitude);}catch(e){}}frames.forEach((blob,i)=>f.append('frame'+i,blob,'frame'+i+'.jpg'));const res=await fetch('/api/face-attendance',{method:'POST',headers:{'X-CSRF-Token':'{{csrf_token()}}'},body:f}),result=await res.json();if(run===scanRun)status.textContent=result.message;}catch(e){if(run===scanRun){stopFace();status.textContent=e.message;}}}
+ window.addEventListener('pagehide',stopFace);window.addEventListener('hashchange',stopFace);
+ </script>
+ {% endif %}
+
+ <section>
+  <h2><i data-lucide="list" style="width:18px;height:18px;color:var(--primary)"></i> All Class Sessions</h2>
+  <div class="table-wrap">
+   <table>
+    <thead><tr><th>Subject</th><th>Teacher</th><th>Semester</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+     {% for x in classes %}
+     <tr>
+      <td><strong>{{x.subject}}</strong></td>
+      <td>{{x.teacher_name}}</td>
+      <td>{{x.semester}}</td>
+      <td>{{x.day}}</td>
+      <td>{% if x.active and x.day==today %}<span class="badge green">Active</span>{% else %}<span class="badge red">Closed</span>{% endif %}</td>
+      <td>
+       {% if x.active and (u.role=='teacher' or (u.role=='student' and x.day==today)) %}
+        {% if u.role=='teacher' %}
+         <form method="post"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="class_id" value="{{x.id}}"><button class="danger sm" name="action" value="end">End Class</button></form>
+        {% else %}
+         <button type="button" class="sm" onclick="startFace({{x.id}})"><i data-lucide="scan-face" style="width:14px;height:14px"></i> Scan Face &amp; Mark</button>
+        {% endif %}
+       {% endif %}
+      </td>
+     </tr>
+     {% endfor %}
+    </tbody>
+   </table>
+  </div>
+ </section>
+</div>
+
+<!-- ==================== ATTENDANCE ==================== -->
+<div class="page" id="attendance">
+ <div class="page-header">
+  <div>
+   <h1>Attendance</h1>
+   <p>View and manage student attendance records.</p>
+  </div>
+  {% if u.role=='admin' %}<a class="btn" href="/reports.csv"><i data-lucide="download" style="width:16px;height:16px"></i> Export CSV / Excel</a>{% endif %}
+ </div>
+
+ <div class="stats">
+  <div class="stat-card blue"><div class="stat-icon"><i data-lucide="users"></i></div><div><span>Total Records</span><h3>{{records|length}}</h3></div></div>
+  <div class="stat-card green"><div class="stat-icon"><i data-lucide="check-circle"></i></div><div><span>Status</span><h3>Present</h3></div></div>
+  {% if u.role=='student' %}
+  <div class="stat-card purple"><div class="stat-icon"><i data-lucide="percent"></i></div><div><span>Attendance %</span><h3>{{attendance_pct}}%</h3></div></div>
+  {% endif %}
+ </div>
+
+ {% if u.role=='admin' %}
+ <section>
+  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
+  <form method="post" enctype="multipart/form-data">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="upload_timetable">
+   <input name="semester" placeholder="Semester (e.g. 5)" required>
+   <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
+   <input type="file" name="timetable_file" accept=".pdf,image/*" required>
+   <button type="submit">Upload Timetable</button>
+  </form>
+ </section>
+ {% endif %}
+
+ {% if timetable_files %}
+ <section>
+  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
+  {% for tf in timetable_files %}
+   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
+    <div style="display:flex;gap:8px">
+     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
+     {% if u.role=='admin' %}
+     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
+     {% endif %}
+    </div>
+   </div>
+  {% endfor %}
+ </section>
+ {% endif %}
+
+ <section>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+   <h2 style="margin:0"><i data-lucide="clipboard-check" style="width:18px;height:18px;color:var(--primary)"></i> Attendance History</h2>
+   <input placeholder="Filter by student ID, subject or date..." oninput="filterRows(this)" style="min-width:250px">
+  </div>
+  <div class="table-wrap">
+   <table>
+    <thead><tr><th>Student ID</th><th>Subject</th><th>Date</th><th>Status</th>{% if u.role!='student' %}<th>Action</th>{% endif %}</tr></thead>
+    <tbody>
+     {% for x in records %}
+     <tr>
+      <td><strong>{{x.student}}</strong></td>
+      <td>{{x.subject}}</td>
+      <td>{{x.day}}</td>
+      <td><span class="badge green">Present</span></td>
+      {% if u.role!='student' %}
+      <td>
+       <form method="post">
+        <input type="hidden" name="csrf" value="{{csrf_token()}}">
+        <input type="hidden" name="action" value="remove_attendance">
+        <input type="hidden" name="class_id" value="{{x.class_id}}">
+        <input type="hidden" name="student" value="{{x.student}}">
+        <input name="reason" placeholder="Removal reason" required style="padding:6px 10px;font-size:12.5px">
+        <button class="danger sm">Remove</button>
+       </form>
+      </td>
+      {% endif %}
+     </tr>
+     {% endfor %}
+    </tbody>
+   </table>
+  </div>
+ </section>
+</div>
+
+<!-- ==================== TIMETABLE ==================== -->
+<div class="page" id="timetable">
+ <div class="page-header">
+  <div>
+   <h1>Timetable</h1>
+   <p>View and manage weekly class schedules.</p>
+  </div>
+ </div>
+
+ {% if u.role=='admin' %}
+ <section>
+  <h2><i data-lucide="plus-circle" style="width:18px;height:18px;color:var(--primary)"></i> Add Timetable Slot</h2>
+  <form method="post">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="add_timetable">
+   <input name="semester" placeholder="Semester" required>
+   <select name="day_of_week" required>
+    <option value="Monday">Monday</option><option value="Tuesday">Tuesday</option>
+    <option value="Wednesday">Wednesday</option><option value="Thursday">Thursday</option>
+    <option value="Friday">Friday</option><option value="Saturday">Saturday</option>
+   </select>
+   <input name="time_slot" placeholder="Time (e.g. 09:00 - 10:00)" required>
+   <input name="subject" placeholder="Subject" required>
+   <input name="teacher" placeholder="Teacher name" required>
+   <button type="submit"><i data-lucide="plus" style="width:15px;height:15px"></i> Add Slot</button>
+  </form>
+ </section>
+ {% endif %}
+
+ {% if u.role=='admin' %}
+ <section>
+  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
+  <form method="post" enctype="multipart/form-data">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="upload_timetable">
+   <input name="semester" placeholder="Semester (e.g. 5)" required>
+   <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
+   <input type="file" name="timetable_file" accept=".pdf,image/*" required>
+   <button type="submit">Upload Timetable</button>
+  </form>
+ </section>
+ {% endif %}
+
+ {% if timetable_files %}
+ <section>
+  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
+  {% for tf in timetable_files %}
+   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
+    <div style="display:flex;gap:8px">
+     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
+     {% if u.role=='admin' %}
+     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
+     {% endif %}
+    </div>
+   </div>
+  {% endfor %}
+ </section>
+ {% endif %}
+
+ <section>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+   <h2 style="margin:0"><i data-lucide="calendar-clock" style="width:18px;height:18px;color:var(--primary)"></i> Weekly Schedule</h2>
+   <input placeholder="Filter by day, subject or teacher..." oninput="filterRows(this)" style="min-width:240px">
+  </div>
+  <div class="table-wrap">
+   <table>
+    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Semester</th><th>Teacher</th>{% if u.role=='admin' %}<th>Action</th>{% endif %}</tr></thead>
+    <tbody>
+     {% for t in timetable %}
+     <tr>
+      <td><span class="badge purple">{{t.day_of_week}}</span></td>
+      <td>{{t.time_slot}}</td>
+      <td><strong>{{t.subject}}</strong></td>
+      <td>{{t.semester}}</td>
+      <td>{{t.teacher}}</td>
+      {% if u.role=='admin' %}
+      <td>
+       <form method="post"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable"><input type="hidden" name="id" value="{{t.id}}"><button class="danger sm">Remove</button></form>
+      </td>
+      {% endif %}
+     </tr>
+     {% else %}
+     <tr><td colspan="6" class="muted">No timetable entries yet.</td></tr>
+     {% endfor %}
+    </tbody>
+   </table>
+  </div>
+ </section>
+</div>
+
+<!-- ==================== CAMPUS NOTICES ==================== -->
+<div class="page" id="notices">
+ <div class="page-header">
+  <div>
+   <h1>Campus Notices</h1>
+   <p>Publish important updates for students and teachers.</p>
+  </div>
+ </div>
+
+ {% if u.role=='admin' %}
+ <section>
+  <h2><i data-lucide="megaphone" style="width:18px;height:18px;color:var(--primary)"></i> Publish Notice</h2>
+  <form method="post" style="display:grid;gap:12px">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="notice">
+   <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <input name="title" placeholder="Notice title" required style="flex:1;min-width:220px">
+    <select name="audience">
+     <option value="all">Everyone</option>
+     <option value="student">Students</option>
+     <option value="teacher">Teachers</option>
+    </select>
+   </div>
+   <textarea name="body" required placeholder="Notice message" rows="4" style="width:100%"></textarea>
+   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer">
+     <input type="checkbox" name="important"> Important — send email notification
+    </label>
+    <button type="submit"><i data-lucide="send" style="width:15px;height:15px"></i> Publish Notice</button>
+   </div>
+  </form>
+ </section>
+ {% endif %}
+
+ <section>
+  <h2><i data-lucide="bell" style="width:18px;height:18px;color:var(--primary)"></i> Published Notices</h2>
+  {% for n in notices %}
+   <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+     <strong style="font-size:16px">{{n.title}}</strong>
+     {% if n.important %}<span class="badge red">Important</span>{% else %}<span class="badge blue">General</span>{% endif %}
+    </div>
+    <p style="white-space:pre-wrap;margin:0 0 8px;color:var(--text-primary);font-size:14px">{{n.body}}</p>
+    <small class="muted">{{n.created}} · {{n.audience|title}}</small>
+   </div>
+  {% else %}
+   <p class="muted">No notices yet.</p>
+  {% endfor %}
+ </section>
+
+ {% if u.role=='admin' and removed %}
+ <section>
+  <h2><i data-lucide="shield-alert" style="width:18px;height:18px;color:var(--primary)"></i> Removed Attendance Audit</h2>
+  {% for r in removed %}
+   <div style="padding:8px 12px;border-bottom:1px solid var(--border);font-size:13.5px">
+    Class {{r.class_id}} · <strong>{{r.student}}</strong> · Removed by {{r.removed_by}} · <em>{{r.reason}}</em> · <span class="muted">{{r.removed_at}}</span>
+   </div>
+  {% endfor %}
+ </section>
+ {% endif %}
+</div>
+
+<!-- ==================== SMART INTERACTIVE ACADEMIC CALENDAR ==================== -->
+<div class="page" id="holidays">
+ <div class="page-header">
+  <div>
+   <h1>Smart Academic Calendar</h1>
+   <p>Interactive monthly, weekly &amp; daily schedule with holidays, exams, quizzes, attendance and campus events.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <button type="button" class="sm" id="viewMonthBtn" onclick="setCalView('month')">Monthly</button>
+   <button type="button" class="outline sm" id="viewWeekBtn" onclick="setCalView('week')">Weekly</button>
+   <button type="button" class="outline sm" id="viewDayBtn" onclick="setCalView('day')">Daily</button>
+  </div>
+ </div>
+
+ <div class="grid-2" style="grid-template-columns:1.35fr 1fr">
+  <!-- LEFT: LARGE CALENDAR GRID -->
+  <section style="margin-bottom:0">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    <div style="display:flex;align-items:center;gap:8px">
+     <button type="button" class="outline sm" onclick="calNav(-1)" aria-label="Previous">&lt;</button>
+     <strong id="calTitle" style="font-size:17px;min-width:140px;text-align:center"></strong>
+     <button type="button" class="outline sm" onclick="calNav(1)" aria-label="Next">&gt;</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+     <select id="calYearSelect" onchange="calJumpYear(this.value)" style="padding:6px 10px;font-size:13px"></select>
+     <button type="button" class="sm" onclick="calGoToday()">Today</button>
+    </div>
+   </div>
+
+   <div id="calWidget"></div>
+
+   <!-- EVENT LEGEND -->
+   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--text-secondary)">
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#FCE4EF;border:1px solid #BE123C"></span>Holiday</span>
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#E4F8EA;border:1px solid #15803D"></span>Working Day</span>
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#E3D5FA;border:1px solid #6D28D9"></span>Examination</span>
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#E4EBFF;border:1px solid #1D4ED8"></span>Quiz / Coding</span>
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#FFF3DC;border:1px solid #B45309"></span>Assignment</span>
+    <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:3px;background:#FCE5D5;border:1px solid #C2410C"></span>Campus Event</span>
+   </div>
+  </section>
+
+  <!-- RIGHT: SELECTED DATE DETAILS PANEL -->
+  <section style="margin-bottom:0">
+   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">
+    <div>
+     <h2 id="detailDateTitle" style="margin:0;font-size:18px">Select a date</h2>
+     <p id="detailWeekday" class="muted" style="margin:2px 0 0"></p>
+    </div>
+    <span id="detailStatusBadge" class="badge green">Open</span>
+   </div>
+
+   <div id="dayDetailsBody" style="display:grid;gap:12px;max-height:540px;overflow-y:auto;padding-right:4px">
+    <p class="muted">Loading date details...</p>
+   </div>
+
+   {% if u.role in ('admin','teacher') %}
+   <details style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+    <summary>+ Schedule Academic Event / Exam / Quiz / Assignment</summary>
+    <form method="post" style="margin-top:10px;display:grid;gap:8px">
+     <input type="hidden" name="csrf" value="{{csrf_token()}}">
+     <input type="hidden" name="action" value="add_calendar_event">
+     <input name="title" placeholder="Event title" required>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <select name="event_type" required>
+       <option value="exam">Examination</option>
+       <option value="quiz">AI Quiz / Practice Test</option>
+       <option value="assignment">Assignment Deadline</option>
+       <option value="coding">Coding Challenge</option>
+       <option value="task">Daily Learning Task</option>
+       {% if u.role=='admin' %}
+       <option value="workshop">Workshop / Seminar</option>
+       <option value="placement">Placement Drive</option>
+       <option value="event">Campus Event</option>
+       {% endif %}
+      </select>
+      <input type="date" name="event_date" id="evDateInput" value="{{today}}" required>
+     </div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <input name="start_time" placeholder="Start (e.g. 10:00)">
+      <input name="end_time" placeholder="End (e.g. 11:30)">
+     </div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <input name="semester" placeholder="Semester (blank = all)">
+      <input name="subject" placeholder="Subject">
+     </div>
+     <input name="description" placeholder="Description / Instructions">
+     <label style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" name="notify" checked> Notify users via Campus Notices</label>
+     <button type="submit" class="sm">Save Event</button>
+    </form>
+   </details>
+   {% endif %}
+
+   {% if u.role=='admin' %}
+   <details style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+    <summary>+ Add / Manage Holiday</summary>
+    <form method="post" style="margin-top:10px;display:grid;gap:8px">
+     <input type="hidden" name="csrf" value="{{csrf_token()}}">
+     <input type="hidden" name="action" value="holiday">
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="field">Start Date<input type="date" name="day" id="holStartInput" value="{{today}}" required></label>
+      <label class="field">End Date (optional)<input type="date" name="end_day"></label>
+     </div>
+     <input name="name" placeholder="Holiday name (e.g., Diwali, Holi)" required>
+     <select name="category">
+      <option value="National">National Holiday</option>
+      <option value="Festival">Festival</option>
+      <option value="Academic">Academic Break</option>
+      <option value="General">General</option>
+     </select>
+     <input name="description" placeholder="Reason / description (optional)">
+     <button type="submit" class="sm">Save Holiday</button>
+    </form>
+   </details>
+   {% endif %}
+  </section>
+ </div>
+</div>
+
+<script>
+(function(){
+ const hMap={};
+ {% for x in holidays %}hMap['{{x.day}}']={name:{{x.name|tojson}},desc:{{(x.description or '')|tojson}},cat:{{(x.category or 'General')|tojson}}};{% endfor %}
+ const evMap={};
+ {% for e in cal_events %}
+  if(!evMap['{{e.event_date}}'])evMap['{{e.event_date}}']=[];
+  evMap['{{e.event_date}}'].push({id:{{e.id}},type:{{e.event_type|tojson}},title:{{e.title|tojson}}});
+ {% endfor %}
+ const today='{{today}}';
+ let selectedDate=today;
+ let viewMode='month';
+ const now=new Date(today+'T00:00:00');
+ let y=now.getFullYear(),m=now.getMonth(),curDay=new Date(today+'T00:00:00');
+
+ const yrSel=document.getElementById('calYearSelect');
+ for(let yr=y-2;yr<=y+3;yr++){const o=document.createElement('option');o.value=yr;o.textContent=yr;if(yr===y)o.selected=true;yrSel.appendChild(o);}
+
+ const typeColors={exam:'#E3D5FA',quiz:'#E4EBFF',coding:'#E4EBFF',assignment:'#FFF3DC',task:'#E4F8EA',workshop:'#FCE5D5',placement:'#FCE5D5',event:'#FCE5D5'};
+
+ function fmtDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+
+ function renderCell(ds,dayNum,inMonth=true){
+  const isH=!!hMap[ds], isT=ds===today, isS=ds===selectedDate;
+  const evs=evMap[ds]||[];
+  let bg=isH?'#FCE4EF':(inMonth?'#FFFFFF':'#FAF7FF');
+  let border=isS?'2px solid #6D28D9':(isT?'2px solid #7C3AED':'1px solid var(--border)');
+  let dots=evs.slice(0,3).map(e=>'<span title="'+e.title+'" style="width:7px;height:7px;border-radius:50%;background:'+(typeColors[e.type]||'#7C3AED')+';border:1px solid rgba(23,19,47,.25);display:inline-block"></span>').join('');
+  if(isH)dots='<span style="font-size:10px;color:#BE123C;font-weight:700">Holiday</span>';
+  return '<div onclick="pickCalDate(\''+ds+'\')" style="min-height:68px;padding:6px;border-radius:12px;cursor:pointer;background:'+bg+';border:'+border+';opacity:'+(inMonth?1:.55)+';display:flex;flex-direction:column;justify-content:space-between;transition:.15s">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center">'
+   +'<span style="font-weight:'+(isT||isS?'700':'600')+';font-size:13px;color:'+(isT?'#7C3AED':'var(--text-primary)')+'">'+dayNum+'</span>'
+   +(isT?'<span style="width:6px;height:6px;border-radius:50%;background:#7C3AED"></span>':'')
+   +'</div>'
+   +'<div style="display:flex;gap:3px;flex-wrap:wrap;align-items:center">'+dots+'</div>'
+   +'</div>';
+ }
+
+ function renderCal(){
+  const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const w=document.getElementById('calWidget');
+  yrSel.value=y;
+  if(viewMode==='month'){
+   document.getElementById('calTitle').textContent=names[m]+' '+y;
+   const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+   let html='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">';
+   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>html+='<div class="muted" style="text-align:center;font-weight:700;font-size:12px;padding-bottom:4px">'+d+'</div>');
+   for(let i=0;i<first;i++)html+='<div></div>';
+   for(let d=1;d<=days;d++){html+=renderCell(y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),d,true);}
+   html+='</div>';
+   w.innerHTML=html;
+  }else if(viewMode==='week'){
+   const start=new Date(curDay); start.setDate(curDay.getDate()-curDay.getDay());
+   document.getElementById('calTitle').textContent='Week of '+fmtDate(start);
+   let html='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">';
+   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>html+='<div class="muted" style="text-align:center;font-weight:700;font-size:12px;padding-bottom:4px">'+d+'</div>');
+   for(let i=0;i<7;i++){const d=new Date(start);d.setDate(start.getDate()+i);html+=renderCell(fmtDate(d),d.getDate(),true);}
+   html+='</div>';
+   w.innerHTML=html;
+  }else{
+   const ds=fmtDate(curDay);
+   document.getElementById('calTitle').textContent=ds;
+   w.innerHTML='<div style="display:grid;grid-template-columns:1fr;gap:8px">'+renderCell(ds,curDay.getDate()+' ('+names[curDay.getMonth()]+')',true)+'</div>';
+  }
+ }
+
+ async function loadDayDetails(ds){
+  const body=document.getElementById('dayDetailsBody');
+  body.innerHTML='<p class="muted">Loading records for '+ds+'...</p>';
+  try{
+   const r=await fetch('/api/calendar-day/'+ds);
+   const d=await r.json();
+   document.getElementById('detailDateTitle').textContent=d.date;
+   document.getElementById('detailWeekday').textContent=d.weekday;
+   const sb=document.getElementById('detailStatusBadge');
+   sb.textContent=d.college_status;
+   sb.className='badge '+(d.is_holiday?'red':'green');
+
+   let html='';
+   if(d.holiday){
+    html+='<div style="background:#FCE4EF;border:1px solid #F9A8D4;border-radius:12px;padding:12px">'
+     +'<strong style="color:#BE123C">Holiday: '+d.holiday.name+'</strong>'
+     +'<div class="muted" style="margin-top:4px">'+(d.holiday.category||'General')+(d.holiday.description?' · '+d.holiday.description:'')+'</div>'
+     +'<div style="font-size:12px;margin-top:6px;color:#9D174D">Regular classes &amp; attendance are closed. Optional self-paced AI quizzes &amp; coding practice remain available.</div>'
+     +({% if u.role=='admin' %}'<form method="post" style="margin-top:8px"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="remove_holiday"><input type="hidden" name="day" value="'+d.date+'"><button class="danger sm">Remove Holiday</button></form>'{% else %}''{% endif %})
+     +'</div>';
+   }
+
+   if(d.events&&d.events.length){
+    html+='<div><strong style="font-size:13px">Academic Events, Exams &amp; Tasks</strong>';
+    d.events.forEach(ev=>{
+     const bg=typeColors[ev.type]||'#EDE5FF';
+     html+='<div style="background:'+bg+';border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:6px;display:flex;justify-content:space-between;align-items:start;gap:8px">'
+      +'<div><span class="badge purple" style="margin-bottom:4px">'+ev.type.toUpperCase()+'</span><div style="font-weight:600;font-size:13.5px">'+ev.title+'</div>'
+      +'<div class="muted" style="font-size:12px">'+(ev.subject?ev.subject+' · ':'')+(ev.start_time?ev.start_time+(ev.end_time?' - '+ev.end_time:''):'All day')+(ev.semester?' · Sem '+ev.semester:'')+'</div>'
+      +(ev.description?'<div style="font-size:12.5px;margin-top:4px">'+ev.description+'</div>':'')+'</div>'
+      +({% if u.role in ('admin','teacher') %}'<form method="post"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_calendar_event"><input type="hidden" name="id" value="'+ev.id+'"><button class="danger sm">×</button></form>'{% else %}''{% endif %})
+      +'</div>';
+    });
+    html+='</div>';
+   }
+
+   if(d.timetable&&d.timetable.length){
+    html+='<div><strong style="font-size:13px">Lecture Timetable ('+d.weekday+')</strong>';
+    d.timetable.forEach(t=>{
+     html+='<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px">'
+      +'<strong>'+t.subject+'</strong> <span class="muted">· '+t.time_slot+' · '+t.teacher+' (Sem '+t.semester+')</span></div>';
+    });
+    html+='</div>';
+   }
+
+   if(d.classes&&d.classes.length){
+    html+='<div><strong style="font-size:13px">Class Sessions</strong>';
+    d.classes.forEach(c=>{
+     html+='<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px">'
+      +'<strong>'+c.subject+'</strong> · '+(c.teacher_name||c.teacher)+' <span class="badge '+(c.active?'green':'red')+'">'+(c.active?'Active':'Closed')+'</span></div>';
+    });
+    html+='</div>';
+   }
+
+   if(d.attendance&&d.attendance.length){
+    html+='<div><strong style="font-size:13px">Attendance Records ('+d.attendance.length+')</strong>';
+    d.attendance.forEach(a=>{
+     html+='<div style="background:#E4F8EA;border:1px solid #BBF7D0;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px">'
+      +'<strong>'+a.student+'</strong> · '+a.subject+' <span class="badge green">Present</span></div>';
+    });
+    html+='</div>';
+   }
+
+   if(d.notices&&d.notices.length){
+    html+='<div><strong style="font-size:13px">Notices</strong>';
+    d.notices.forEach(n=>{
+     html+='<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px"><strong>'+n.title+'</strong><div class="muted">'+n.body+'</div></div>';
+    });
+    html+='</div>';
+   }
+
+   if(!html){
+    html='<div style="text-align:center;padding:24px;background:#fff;border:1px dashed var(--border);border-radius:12px"><p class="muted" style="margin:0">No classes, exams, holidays, or events recorded for '+d.date+'.</p></div>';
+   }
+   body.innerHTML=html;
+  }catch(e){body.innerHTML='<p class="muted">Unable to load date details.</p>';}
+ }
+
+ window.setCalView=function(v){
+  viewMode=v;
+  ['month','week','day'].forEach(k=>{
+   const b=document.getElementById('view'+k[0].toUpperCase()+k.slice(1)+'Btn');
+   if(b)b.className=(k===v?'sm':'outline sm');
+  });
+  renderCal();
+ };
+ window.calNav=function(d){
+  if(viewMode==='month'){m+=d;if(m<0){m=11;y--;}if(m>11){m=0;y++;}}
+  else if(viewMode==='week'){curDay.setDate(curDay.getDate()+d*7);y=curDay.getFullYear();m=curDay.getMonth();}
+  else{curDay.setDate(curDay.getDate()+d);y=curDay.getFullYear();m=curDay.getMonth();}
+  renderCal();
+ };
+ window.calJumpYear=function(yr){y=parseInt(yr,10);curDay.setFullYear(y);renderCal();};
+ window.calGoToday=function(){
+  const t=new Date(today+'T00:00:00');
+  y=t.getFullYear();m=t.getMonth();curDay=t;selectedDate=today;
+  renderCal();loadDayDetails(today);
+ };
+ window.pickCalDate=function(ds){
+  selectedDate=ds;
+  curDay=new Date(ds+'T00:00:00');
+  const hInp=document.getElementById('holStartInput'); if(hInp)hInp.value=ds;
+  const eInp=document.getElementById('evDateInput'); if(eInp)eInp.value=ds;
+  renderCal();loadDayDetails(ds);
+ };
+ renderCal();
+ loadDayDetails(today);
+})();
+</script>
+<script>
+function previewImage(input){
+ const img=input.nextElementSibling;
+ if(img.dataset.url)URL.revokeObjectURL(img.dataset.url);
+ if(!input.files.length){img.hidden=true;return;}
+ img.dataset.url=URL.createObjectURL(input.files[0]);
+ img.src=img.dataset.url;img.hidden=false;
+}
+</script>
+{% endblock %}

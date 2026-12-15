@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Teacher Academic Panel</h1>
+  <p>Enter internal examination marks and review student academic records.</p>
+ </div>
+</div>
+
+<section>
+ <h2>Enter Internal Examination Marks</h2>
+ <form method="post">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="enter_marks">
+  <select name="student_id" required>
+   {% for st in students %}<option value="{{st.id}}">{{st.id}} · {{st.name}} (Sem {{st.semester}})</option>{% endfor %}
+  </select>
+  <select name="subject_id" required>
+   {% for s in subjects %}<option value="{{s.id}}">Sem {{s.semester}} · {{s.name}}</option>{% endfor %}
+  </select>
+  <input name="exam_name" placeholder="Exam (e.g. Mid-Sem 1)" required>
+  <input type="number" step="0.5" name="marks_obtained" placeholder="Marks" required style="width:100px">
+  <input type="number" step="0.5" name="max_marks" value="20" placeholder="Max" required style="width:100px">
+  <button type="submit">Save Marks</button>
+ </form>
+</section>
+
+<section>
+ <h2>Assign Coding Challenge to Students</h2>
+ <form method="post" style="display:grid;gap:10px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="add_challenge">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <select name="language"><option>Python</option><option>Java</option><option>C</option><option>C++</option><option>JavaScript</option><option>SQL</option><option>HTML</option><option>CSS</option><option>React</option></select>
+   <select name="difficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select>
+  </div>
+  <input name="title" placeholder="Coding Question Title" required>
+  <textarea name="prompt" rows="2" placeholder="Problem statement for students..." required></textarea>
+  <textarea name="starter_code" rows="2" placeholder="Starter code (optional)"></textarea>
+  <input name="hint" placeholder="Hint (optional)">
+  <button type="submit">Assign Coding Question</button>
+ </form>
+</section>
+
+<section>
+ <h2>Assign Subject Homework (Any Semester)</h2>
+ <form method="post" style="display:grid;gap:10px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="add_homework">
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+   <select name="semester" required>{% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}</select>
+   <input name="subject_name" placeholder="Subject Name" required>
+   <input type="date" name="due_date" title="Due Date">
+  </div>
+  <input name="title" placeholder="Homework Title" required>
+  <textarea name="description" rows="2" placeholder="Homework instructions / questions..." required></textarea>
+  <button type="submit">Assign Homework</button>
+ </form>
+</section>
+
+<section>
+ <h2>Recent Internal Marks</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Student ID</th><th>Subject</th><th>Exam</th><th>Marks</th></tr></thead>
+   <tbody>
+    {% for m in marks %}
+    <tr><td><strong>{{m.student_id}}</strong></td><td>{{m.subject_name}}</td><td>{{m.exam_name}}</td><td>{{m.marks_obtained}} / {{m.max_marks}}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">No internal marks entered yet.</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% endblock %}

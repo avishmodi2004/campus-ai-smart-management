@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>AI Daily Tasks</h1>
+  <p>Personalized daily coding, quiz, and theory tasks with XP rewards.</p>
+ </div>
+</div>
+
+<section>
+ <h2>Generate Today's Personalized Tasks</h2>
+ <form method="post">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="generate">
+  <select name="language">
+   <option>Python</option><option>Java</option><option>C++</option><option>JavaScript</option><option>SQL</option>
+  </select>
+  <select name="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select>
+  <button type="submit"><i data-lucide="sparkles" style="width:15px;height:15px"></i> Generate Today's Tasks</button>
+ </form>
+</section>
+
+<section>
+ <h2>Your Daily Tasks</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Date</th><th>Type</th><th>Task</th><th>XP</th><th>Status</th><th>Action</th></tr></thead>
+   <tbody>
+    {% for t in tasks %}
+    <tr>
+     <td>{{t.task_date}}</td>
+     <td><span class="badge purple">{{t.task_type|upper}}</span></td>
+     <td><strong>{{t.title}}</strong><div class="muted">{{t.description}}</div></td>
+     <td>+{{t.xp_reward}} XP</td>
+     <td><span class="badge {{'green' if t.status=='completed' else 'yellow'}}">{{t.status|title}}</span></td>
+     <td>
+      {% if t.status=='pending' %}
+      <form method="post">
+       <input type="hidden" name="csrf" value="{{csrf_token()}}">
+       <input type="hidden" name="action" value="complete">
+       <input type="hidden" name="task_id" value="{{t.id}}">
+       <button class="sm">Mark Complete</button>
+      </form>
+      {% else %}
+      <span class="muted">Done</span>
+      {% endif %}
+     </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No daily tasks yet. Generate your tasks above!</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+
+<section>
+ <h2><i data-lucide="book-open" style="width:18px;height:18px;color:var(--primary)"></i> Subject Homework (Assigned by Teachers)</h2>
+ {% for h in homework %}
+  <div style="padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px">
+   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+    <strong>{{h.title}}</strong>
+    <span class="badge purple">{{h.subject_name}} · Sem {{h.semester}}</span>
+   </div>
+   <p style="margin:6px 0 4px;font-size:13.5px">{{h.description}}</p>
+   <small class="muted">By {{h.teacher_name or h.teacher_id}} {{'· Due: ' + h.due_date if h.due_date else ''}}</small>
+  </div>
+ {% else %}
+  <p class="muted">No homework assigned for your semester yet.</p>
+ {% endfor %}
+</section>
+{% endblock %}

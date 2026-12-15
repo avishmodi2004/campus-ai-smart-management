@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>{{'AI Practice Test' if mode=='practice' else ('Mock Examination' if mode=='mock' else 'AI Quiz Generator')}}</h1>
+  <p>Generate syllabus-aligned questions, track your timer, and review detailed explanations.</p>
+ </div>
+</div>
+
+{% if not active_quiz %}
+<section>
+ <h2>Generate {{mode|title}}</h2>
+ {% if not subjects %}
+  <div class="notice-toast" style="border-left-color:#BE123C;background:#FCE4EF;color:#BE123C">
+   <span>No syllabus available for this semester. Please contact your administrator.</span>
+  </div>
+ {% else %}
+ <form method="post">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="generate">
+  <select name="subject_id" id="qSubject" onchange="loadUnits(this.value)" required>
+   <option value="">-- Select Subject --</option>
+   {% for s in subjects %}<option value="{{s.id}}">Sem {{s.semester}} · {{s.name}}</option>{% endfor %}
+  </select>
+  <select name="unit_id" id="qUnit" onchange="loadTopics(this.value)">
+   <option value="">-- All Units --</option>
+  </select>
+  <select name="topic" id="qTopic">
+   <option value="">-- All Topics --</option>
+  </select>
+  <select name="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select>
+  <input type="number" name="count" value="5" min="1" max="20" style="width:90px" title="Questions">
+  <input type="number" name="duration" value="{{30 if mode=='practice' else 15}}" min="5" max="120" style="width:90px" title="Minutes">
+  <button type="submit"><i data-lucide="sparkles" style="width:16px;height:16px"></i> Generate</button>
+ </form>
+ <script>
+ async function loadUnits(sid){
+  const uSel=document.getElementById('qUnit'), tSel=document.getElementById('qTopic');
+  uSel.innerHTML='<option value="">-- All Units --</option>';
+  tSel.innerHTML='<option value="">-- All Topics --</option>';
+  if(!sid)return;
+  const rows=await (await fetch('/academic/api/units?subject_id='+encodeURIComponent(sid))).json();
+  rows.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent='Unit '+r.unit_number+': '+r.title;uSel.appendChild(o);});
+ }
+ async function loadTopics(uid){
+  const tSel=document.getElementById('qTopic');
+  tSel.innerHTML='<option value="">-- All Topics --</option>';
+  if(!uid)return;
+  const rows=await (await fetch('/academic/api/topics?unit_id='+encodeURIComponent(uid))).json();
+  rows.forEach(r=>{const o=document.createElement('option');o.value=r.title;o.textContent=r.title;tSel.appendChild(o);});
+ }
+ </script>
+ {% endif %}
+</section>
+
+<section>
+ <h2>Previous Attempts</h2>
+ <div class="table-wrap">
+  <table>
+   <thead><tr><th>Subject</th><th>Difficulty</th><th>Score</th><th>XP</th><th>Status</th><th>Action</th></tr></thead>
+   <tbody>
+    {% for h in history %}
+    <tr>
+     <td><strong>{{h.subject_name or 'General'}}</strong></td>
+     <td>{{h.difficulty}}</td>
+     <td>{{h.score}} / {{h.total_questions}}</td>
+     <td>+{{h.xp_earned}} XP</td>
+     <td><span class="badge {{'green' if h.status=='submitted' else 'yellow'}}">{{h.status}}</span></td>
+     <td><a class="btn sm outline" href="{{request.path}}?quiz_id={{h.id}}">Open</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No attempts yet.</td></tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% else %}
+<section>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+  <strong>{{active_quiz.difficulty}} {{mode|title}} · {{active_qs|length}} Questions</strong>
+  {% if active_quiz.status=='in_progress' %}
+   <span id="quizTimer" class="badge red">Time Left: {{active_quiz.duration_mins}}:00</span>
+  {% else %}
+   <span class="badge green">Score: {{active_quiz.score}} / {{active_quiz.total_questions}} (+{{active_quiz.xp_earned}} XP)</span>
+  {% endif %}
+ </div>
+
+ <form method="post" id="quizSubmitForm" style="display:grid;gap:14px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="submit">
+  <input type="hidden" name="quiz_id" value="{{active_quiz.id}}">
+  {% for q in active_qs %}
+   <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+     <strong>Q{{loop.index}}. {{q.question_text}}</strong>
+     <span class="badge purple">{{q.qtype|upper}}</span>
+    </div>
+    {% set opts = q.options_json|fromjson if q.options_json else [] %}
+    {% if opts %}
+     <div style="display:grid;gap:6px;margin-top:8px">
+      {% for opt in opts %}
+       <label style="display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer">
+        <input type="radio" name="ans_{{q.id}}" value="{{opt}}" {% if q.student_answer==opt %}checked{% endif %} {% if active_quiz.status=='submitted' %}disabled{% endif %}>
+        <span>{{opt}}</span>
+       </label>
+      {% endfor %}
+     </div>
+    {% else %}
+     <input name="ans_{{q.id}}" value="{{q.student_answer}}" placeholder="Type your answer..." {% if active_quiz.status=='submitted' %}readonly{% endif %} style="width:100%;margin-top:8px">
+    {% endif %}
+    {% if active_quiz.status=='submitted' %}
+     <div style="margin-top:10px;padding:10px;border-radius:10px;background:{{'#E4F8EA' if q.is_correct else '#FCE4EF'}};font-size:13px">
+      <strong>{{'Correct!' if q.is_correct else 'Incorrect'}}</strong> · Answer: <strong>{{q.answer_key}}</strong>
+      {% if q.explanation %}<div class="muted" style="margin-top:4px">{{q.explanation}}</div>{% endif %}
+     </div>
+    {% endif %}
+   </div>
+  {% endfor %}
+  {% if active_quiz.status=='in_progress' %}
+   <button type="submit">Submit {{mode|title}}</button>
+  {% else %}
+   <a class="btn outline" href="{{request.path}}">Back to {{mode|title}}s</a>
+  {% endif %}
+ </form>
+</section>
+{% if active_quiz.status=='in_progress' %}
+<script>
+(function(){
+ let secs={{active_quiz.duration_mins}}*60;
+ const el=document.getElementById('quizTimer');
+ const iv=setInterval(()=>{
+  secs--;
+  if(secs<=0){clearInterval(iv);document.getElementById('quizSubmitForm').submit();return;}
+  el.textContent='Time Left: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
+ },1000);
+})();
+</script>
+{% endif %}
+{% endif %}
+{% endblock %}

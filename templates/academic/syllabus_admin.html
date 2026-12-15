@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Syllabus Management</h1>
+  <p>Upload semester or subject syllabus PDFs, extract units &amp; topics with AI, and approve for students.</p>
+ </div>
+</div>
+
+<section>
+ <h2><i data-lucide="file-up" style="width:18px;height:18px;color:var(--primary)"></i> Upload Syllabus PDF</h2>
+ <form method="post" enctype="multipart/form-data" style="display:grid;gap:12px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="upload">
+  <div class="form-grid">
+   <label class="field">University Name<input name="university" value="IPS Academy" required></label>
+   <label class="field">Course Name<input name="course" value="MCA" required></label>
+   <label class="field">Academic Session<input name="academic_session" value="2026-27" required></label>
+   <label class="field">Curriculum Version<input name="version" value="v1.0" required></label>
+   <label class="field">Semester
+    <select name="semester" required>
+     {% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}
+    </select>
+   </label>
+   <label class="field">Scope
+    <select name="scope"><option value="semester">Complete Semester PDF</option><option value="subject">Single Subject PDF</option></select>
+   </label>
+  </div>
+  <label class="field">Syllabus PDF File *<input type="file" name="syllabus_pdf" accept=".pdf" required></label>
+  <label class="field">Optional Fallback Text (if PDF is scanned without OCR)<textarea name="manual_text" rows="2" placeholder="Paste syllabus text if PDF is image-only..."></textarea></label>
+  <button type="submit"><i data-lucide="upload" style="width:16px;height:16px"></i> Upload Syllabus</button>
+ </form>
+</section>
+
+<section>
+ <h2><i data-lucide="layers" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Syllabus Documents &amp; Versions</h2>
+ {% for d in docs %}
+  <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px">
+   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div>
+     <strong style="font-size:15px">{{d.filename}}</strong>
+     <div class="muted">{{d.university}} · {{d.course}} · Sem {{d.semester}} · {{d.academic_session}} ({{d.version}})</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+     <span class="badge {{'green' if d.status=='approved' else 'yellow'}}">{{d.status|title}}</span>
+     <a class="btn sm outline" href="/academic/syllabus/download/{{d.id}}">Download</a>
+     <form method="post" style="display:inline">
+      <input type="hidden" name="csrf" value="{{csrf_token()}}">
+      <input type="hidden" name="action" value="extract">
+      <input type="hidden" name="doc_id" value="{{d.id}}">
+      <button type="submit" class="sm"><i data-lucide="sparkles" style="width:14px;height:14px"></i> Extract Syllabus with AI</button>
+     </form>
+     <form method="post" style="display:inline" onsubmit="return confirm('Delete this syllabus document?')">
+      <input type="hidden" name="csrf" value="{{csrf_token()}}">
+      <input type="hidden" name="action" value="delete">
+      <input type="hidden" name="doc_id" value="{{d.id}}">
+      <button type="submit" class="danger sm">Delete</button>
+     </form>
+    </div>
+   </div>
+
+   {% if d.extracted_json %}
+   <details style="margin-top:12px" open>
+    <summary>Review &amp; Approve Extracted Syllabus JSON</summary>
+    <form method="post" style="margin-top:8px;display:grid;gap:8px">
+     <input type="hidden" name="csrf" value="{{csrf_token()}}">
+     <input type="hidden" name="action" value="approve">
+     <input type="hidden" name="doc_id" value="{{d.id}}">
+     <textarea name="extracted_json" rows="8" style="width:100%;font-family:monospace;font-size:12.5px">{{d.extracted_json}}</textarea>
+     <button type="submit" class="sm"><i data-lucide="check-circle" style="width:14px;height:14px"></i> Approve &amp; Publish to Curriculum</button>
+    </form>
+   </details>
+   {% endif %}
+  </div>
+ {% else %}
+  <p class="muted">No syllabus documents uploaded yet.</p>
+ {% endfor %}
+</section>
+
+<section>
+ <h2><i data-lucide="file-question" style="width:18px;height:18px;color:var(--primary)"></i> Upload Question Paper (PDF)</h2>
+ <form method="post" enctype="multipart/form-data" style="margin-bottom:16px">
+  <input type="hidden" name="csrf" value="{{csrf_token()}}">
+  <input type="hidden" name="action" value="upload_qp">
+  <select name="semester" required>
+   {% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}
+  </select>
+  <input name="subject_name" placeholder="Subject Name" required>
+  <input name="exam_year" placeholder="Year (e.g. 2025)" style="width:120px">
+  <input name="title" placeholder="Paper Title (e.g. Mid-Sem / End-Sem)" required>
+  <input type="file" name="qp_pdf" accept=".pdf" required>
+  <button type="submit" class="sm"><i data-lucide="upload" style="width:14px;height:14px"></i> Upload Paper</button>
+ </form>
+
+ {% for q in qps %}
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+   <div><strong>{{q.title}}</strong> <span class="muted">· Sem {{q.semester}} · {{q.subject_name}} {{'(' + q.exam_year + ')' if q.exam_year else ''}}</span></div>
+   <div style="display:flex;gap:8px">
+    <a class="btn sm outline" href="/academic/qp/download/{{q.id}}">Download</a>
+    <form method="post" style="display:inline" onsubmit="return confirm('Delete this question paper?')">
+     <input type="hidden" name="csrf" value="{{csrf_token()}}">
+     <input type="hidden" name="action" value="delete_qp">
+     <input type="hidden" name="qp_id" value="{{q.id}}">
+     <button type="submit" class="danger sm">Delete</button>
+    </form>
+   </div>
+  </div>
+ {% else %}
+  <p class="muted">No question papers uploaded yet.</p>
+ {% endfor %}
+</section>
+{% endblock %}

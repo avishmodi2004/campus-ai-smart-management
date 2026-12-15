@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Academic Dashboard</h1>
+  <p>Semester {{u.semester or 'All'}} {% if class_teacher %}· Class Teacher: <strong>{{class_teacher}}</strong>{% endif %} · AI-Powered Learning, Quizzes, Coding Arena &amp; Analytics</p>
+ </div>
+ <span class="date-pill"><i data-lucide="calendar" style="width:15px;height:15px;color:var(--primary)"></i> {{today}}</span>
+</div>
+
+<div class="stats">
+ <div class="stat-card purple"><div class="stat-icon"><i data-lucide="zap"></i></div><div><span>Total XP Earned</span><h3>{{xp}}</h3></div></div>
+ <div class="stat-card blue"><div class="stat-icon"><i data-lucide="sparkles"></i></div><div><span>Quizzes &amp; Tests</span><h3>{{quizzes_done}}</h3></div></div>
+ <div class="stat-card green"><div class="stat-icon"><i data-lucide="book-open"></i></div><div><span>Registered Subjects</span><h3>{{subjects|length}}</h3></div></div>
+ <div class="stat-card yellow"><div class="stat-icon"><i data-lucide="award"></i></div><div><span>Achievements</span><h3>{{ach_count}}</h3></div></div>
+</div>
+
+<div class="quick-actions">
+ <a class="qa-btn" href="/academic/quiz"><div class="qa-icon purple"><i data-lucide="sparkles"></i></div>Start AI Quiz</a>
+ <a class="qa-btn" href="/academic/practice"><div class="qa-icon blue"><i data-lucide="file-check-2"></i></div>Practice Test</a>
+ <a class="qa-btn" href="/academic/coding"><div class="qa-icon green"><i data-lucide="code-2"></i></div>Coding Arena</a>
+ <a class="qa-btn" href="/academic/daily-tasks"><div class="qa-icon yellow"><i data-lucide="check-square"></i></div>Daily Tasks</a>
+ <a class="qa-btn" href="/academic/performance"><div class="qa-icon pink"><i data-lucide="bar-chart-3"></i></div>My Performance</a>
+ <a class="qa-btn" href="/academic/leaderboard"><div class="qa-icon purple"><i data-lucide="trophy"></i></div>Leaderboard</a>
+</div>
+
+<div class="grid-2">
+ <section>
+  <h2><i data-lucide="check-square" style="width:18px;height:18px;color:var(--primary)"></i> Today's Learning Tasks</h2>
+  {% for t in tasks_today %}
+   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px">
+    <div><strong>{{t.title}}</strong><div class="muted">{{t.description}}</div></div>
+    <span class="badge {{'green' if t.status=='completed' else 'yellow'}}">{{t.status|title}}</span>
+   </div>
+  {% else %}
+   <p class="muted">No tasks generated for today yet. <a href="/academic/daily-tasks">Generate Daily Tasks →</a></p>
+  {% endfor %}
+ </section>
+ <section>
+  <h2><i data-lucide="book-open" style="width:18px;height:18px;color:var(--primary)"></i> Your Subjects</h2>
+  {% for s in subjects %}
+   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px">
+    <div><strong>{{s.name}}</strong> <span class="muted">{{s.code}}</span></div>
+    <span class="badge purple">Sem {{s.semester}}</span>
+   </div>
+  {% else %}
+   <p class="muted">No subjects configured for your semester yet.</p>
+  {% endfor %}
+ </section>
+</div>
+{% endblock %}

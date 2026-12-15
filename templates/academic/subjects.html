@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Semester-wise Subjects &amp; Syllabus</h1>
+  <p>Browse subjects, units, topics and syllabus materials.</p>
+ </div>
+</div>
+
+{% if u.role=='admin' %}
+<div class="grid-2">
+ <section>
+  <h2>Add Subject</h2>
+  <form method="post">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="add_subject">
+   <select name="semester" required>
+    {% for i in range(1,11) %}<option value="{{i}}">Semester {{i}}</option>{% endfor %}
+   </select>
+   <input name="name" placeholder="Subject Name" required>
+   <input name="code" placeholder="Subject Code (e.g. CS301)">
+   <button type="submit">Add Subject</button>
+  </form>
+ </section>
+ <section>
+  <h2>Add Unit &amp; Topics</h2>
+  <form method="post">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="add_unit">
+   <select name="subject_id" required>
+    {% for s in subjects %}<option value="{{s.id}}">Sem {{s.semester}} · {{s.name}}</option>{% endfor %}
+   </select>
+   <input type="number" name="unit_number" value="1" min="1" max="10" style="width:90px" required>
+   <input name="title" placeholder="Unit Title" required>
+   <input name="topics" placeholder="Comma-separated topics" style="flex:1">
+   <button type="submit">Add Unit</button>
+  </form>
+ </section>
+</div>
+{% endif %}
+
+<section>
+ <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Approved Semester Syllabus PDFs</h2>
+ {% for d in s_docs %}
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+   <div><strong>{{d.filename}}</strong> <span class="muted">· {{d.course}} · Sem {{d.semester}} ({{d.version}})</span></div>
+   <a class="btn sm outline" href="/academic/syllabus/download/{{d.id}}"><i data-lucide="download" style="width:14px;height:14px"></i> Download PDF</a>
+  </div>
+ {% else %}
+  <p class="muted">No approved syllabus PDF for your semester yet.</p>
+ {% endfor %}
+</section>
+
+<section>
+ <h2><i data-lucide="file-question" style="width:18px;height:18px;color:var(--primary)"></i> Question Papers</h2>
+ {% for q in q_papers %}
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+   <div><strong>{{q.title}}</strong> <span class="muted">· {{q.subject_name}} · Sem {{q.semester}} {{'(' + q.exam_year + ')' if q.exam_year else ''}}</span></div>
+   <a class="btn sm outline" href="/academic/qp/download/{{q.id}}"><i data-lucide="download" style="width:14px;height:14px"></i> Download Paper</a>
+  </div>
+ {% else %}
+  <p class="muted">No question papers uploaded for your semester yet.</p>
+ {% endfor %}
+</section>
+
+<section>
+ <h2>Subjects Directory</h2>
+ {% for s in subjects %}
+  <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px">
+   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <div><strong style="font-size:16px">{{s.name}}</strong> <span class="muted">{{s.code}}</span></div>
+    <span class="badge purple">Semester {{s.semester}}</span>
+   </div>
+   <div style="margin-top:10px;display:grid;gap:6px">
+    {% for un in units if un.subject_id==s.id %}
+     <div style="padding:8px 12px;background:var(--bg-main);border-radius:10px;font-size:13.5px">
+      <strong>Unit {{un.unit_number}}: {{un.title}}</strong>
+      {% if un.topics %}<div class="muted">{{un.topics}}</div>{% endif %}
+     </div>
+    {% endfor %}
+   </div>
+   {% if u.role=='admin' %}
+   <details style="margin-top:10px">
+    <summary>Upload / Edit Syllabus</summary>
+    <form method="post" enctype="multipart/form-data" style="margin-top:8px">
+     <input type="hidden" name="csrf" value="{{csrf_token()}}">
+     <input type="hidden" name="action" value="upload_syllabus">
+     <input type="hidden" name="subject_id" value="{{s.id}}">
+     <input type="file" name="syllabus_pdf" accept=".pdf">
+     <textarea name="syllabus_text" rows="2" placeholder="Paste syllabus summary/topics for AI..." style="width:100%">{{s.syllabus_text}}</textarea>
+     <button class="sm">Save Syllabus</button>
+    </form>
+   </details>
+   {% endif %}
+  </div>
+ {% else %}
+  <p class="muted">No subjects found.</p>
+ {% endfor %}
+</section>
+{% endblock %}

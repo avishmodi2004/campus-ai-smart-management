@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CampusAI · Smart Campus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+:root{
+ --bg-main:#F3EEFC;
+ --bg-sidebar:#EEE6FA;
+ --bg-header:#E9DFFB;
+ --primary:#7C3AED;
+ --primary-hover:#6D28D9;
+ --active-nav:#6D28D9;
+ --bg-card:#F9F5FF;
+ --bg-white:#FFFFFF;
+ --border:#DED2F3;
+ --text-primary:#17132F;
+ --text-secondary:#6B6480;
+ --pastel-blue:#E4EBFF;
+ --pastel-green:#E4F8EA;
+ --pastel-pink:#FCE4EF;
+ --pastel-yellow:#FFF3DC;
+ --shadow-sm:0 4px 14px rgba(124,58,237,.07);
+ --shadow-md:0 10px 28px rgba(124,58,237,.12);
+ --radius:16px;
+ --radius-sm:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Inter','Poppins',system-ui,-apple-system,sans-serif;background:var(--bg-main);color:var(--text-primary);min-height:100vh;-webkit-font-smoothing:antialiased}
+body.portal{display:flex;min-height:100vh}
+
+/* Sidebar */
+aside.sidebar{width:256px;flex-shrink:0;background:linear-gradient(180deg,var(--bg-sidebar) 0%,#E6DBFA 100%);border-right:1px solid var(--border);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:40;transition:transform .25s ease}
+aside.sidebar .brand{display:flex;align-items:center;gap:12px;padding:6px 10px 18px;border-bottom:1px solid var(--border);margin-bottom:10px}
+aside.sidebar .brand-icon{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--primary),#9F67FF);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px rgba(124,58,237,.28);flex-shrink:0}
+aside.sidebar .brand strong{display:block;font-family:'Poppins','Inter',sans-serif;font-size:16px;font-weight:700;color:var(--text-primary);line-height:1.2}
+aside.sidebar .brand small{color:var(--text-secondary);font-size:11px;font-weight:500}
+aside.sidebar a.nav-link{color:var(--text-secondary);text-decoration:none;padding:11px 14px;border-radius:12px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:11px;transition:all .18s ease}
+aside.sidebar a.nav-link i,aside.sidebar a.nav-link svg{width:18px;height:18px;flex-shrink:0}
+aside.sidebar a.nav-link:hover{background:rgba(124,58,237,.1);color:var(--primary)}
+aside.sidebar a.nav-link.active{background:linear-gradient(90deg,var(--active-nav),var(--primary));color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(109,40,217,.28)}
+aside.sidebar a.nav-link.bottom{margin-top:auto;color:#B91C1C}
+aside.sidebar a.nav-link.bottom:hover{background:#FEE2E2;color:#991B1B}
+
+/* Main & Top Header */
+.app-shell{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100vh}
+header.topbar{background:var(--bg-header);border-bottom:1px solid var(--border);padding:12px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:30}
+.topbar-left{display:flex;align-items:center;gap:12px;flex:1;max-width:460px}
+.menu-toggle{display:none;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);width:38px;height:38px;border-radius:10px;padding:0;place-items:center;cursor:pointer}
+.global-search{position:relative;flex:1}
+.global-search i,.global-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-secondary);pointer-events:none}
+.global-search input{width:100%;padding:9px 14px 9px 38px;border-radius:999px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary);font-size:13.5px}
+.global-search input:focus{outline:2px solid rgba(124,58,237,.25);border-color:var(--primary);background:#fff}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.icon-btn{position:relative;width:38px;height:38px;border-radius:12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);display:grid;place-items:center;cursor:pointer;padding:0;transition:.15s}
+.icon-btn:hover{border-color:var(--primary);color:var(--primary)}
+.icon-btn .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#EF4444;border:2px solid var(--bg-card)}
+.user-dropdown{position:relative}
+.user-pill{display:flex;align-items:center;gap:10px;background:var(--bg-card);border:1px solid var(--border);padding:5px 12px 5px 6px;border-radius:999px;cursor:pointer;transition:.15s}
+.user-pill:hover{border-color:var(--primary)}
+.user-pill img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--border)}
+.user-pill .u-meta{text-align:left;line-height:1.15}
+.user-pill .u-name{display:block;font-size:13px;font-weight:600;color:var(--text-primary)}
+.user-pill .u-role{display:block;font-size:11px;color:var(--text-secondary);text-transform:capitalize}
+.dropdown-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:180px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-md);padding:6px;display:none;z-index:50}
+.dropdown-menu.open{display:block}
+.dropdown-menu a{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;text-decoration:none;color:var(--text-primary);font-size:13px;font-weight:500}
+.dropdown-menu a:hover{background:var(--bg-main);color:var(--primary)}
+
+main{flex:1;padding:24px 28px;min-width:0;max-width:1440px;width:100%;margin:0 auto}
+
+/* Cards, Sections, Typography */
+.page{display:none}.page.active{display:block;animation:fadeIn .18s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.page-header h1,.page-header h2{margin:0;font-family:'Poppins','Inter',sans-serif;font-size:24px;font-weight:700;color:var(--text-primary)}
+.page-header p{margin:4px 0 0;color:var(--text-secondary);font-size:13.5px}
+.date-pill{background:var(--bg-card);border:1px solid var(--border);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--text-primary);display:inline-flex;align-items:center;gap:7px;box-shadow:var(--shadow-sm)}
+
+section,.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:20px;box-shadow:var(--shadow-sm)}
+section h2,.card h2{margin:0 0 14px;font-family:'Poppins','Inter',sans-serif;font-size:17px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:8px}
+.grid-2{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+.grid-equal{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;align-items:start}
+
+/* Stat Cards & Quick Actions */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:22px}
+.stat-card{border-radius:var(--radius);padding:18px 20px;border:1px solid var(--border);box-shadow:var(--shadow-sm);display:flex;align-items:center;gap:14px;transition:transform .18s ease}
+.stat-card:hover{transform:translateY(-2px)}
+.stat-card.blue{background:var(--pastel-blue)}
+.stat-card.purple{background:#EDE5FF}
+.stat-card.green{background:var(--pastel-green)}
+.stat-card.pink{background:var(--pastel-pink)}
+.stat-card.yellow{background:var(--pastel-yellow)}
+.stat-icon{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.78);display:grid;place-items:center;color:var(--primary);flex-shrink:0;box-shadow:0 4px 10px rgba(23,19,47,.06)}
+.stat-card span{display:block;font-size:12.5px;font-weight:600;color:var(--text-secondary)}
+.stat-card h3{margin:2px 0 0;font-family:'Poppins','Inter',sans-serif;font-size:26px;font-weight:700;color:var(--text-primary)}
+
+.quick-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+.qa-btn{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 14px;text-decoration:none;color:var(--text-primary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font-weight:600;font-size:13px;box-shadow:var(--shadow-sm);transition:all .18s ease}
+.qa-btn:hover{transform:translateY(-3px);border-color:var(--primary);box-shadow:var(--shadow-md)}
+.qa-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:var(--primary)}
+.qa-icon.blue{background:var(--pastel-blue);color:#3B5BDB}
+.qa-icon.purple{background:#EDE5FF;color:var(--primary)}
+.qa-icon.green{background:var(--pastel-green);color:#0F9D58}
+.qa-icon.pink{background:var(--pastel-pink);color:#D63384}
+.qa-icon.yellow{background:var(--pastel-yellow);color:#D97706}
+
+/* Forms & Buttons */
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;width:100%}
+.field{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--text-primary)}
+input,select,textarea{padding:10px 13px;border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:14px;background:#fff;color:var(--text-primary);transition:border-color .15s,box-shadow .15s}
+input::placeholder,textarea::placeholder{color:#9A92B0}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(124,58,237,.14)}
+button,.btn{background:linear-gradient(135deg,var(--primary),#8B5CF6);color:#fff;border:0;padding:10px 18px;border-radius:var(--radius-sm);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:all .18s ease;box-shadow:0 4px 12px rgba(124,58,237,.22)}
+button:hover,.btn:hover{background:linear-gradient(135deg,var(--primary-hover),var(--primary));transform:translateY(-1px)}
+button.danger,.btn.danger{background:linear-gradient(135deg,#DC2626,#EF4444);box-shadow:0 4px 12px rgba(220,38,38,.2)}
+button.outline,.btn.outline{background:#fff;color:var(--primary);border:1px solid var(--border);box-shadow:none}
+button.outline:hover,.btn.outline:hover{border-color:var(--primary);background:var(--bg-main)}
+button.sm,.btn.sm{padding:6px 12px;font-size:12.5px;border-radius:8px}
+
+.pw-wrap{position:relative;display:flex;align-items:center;width:100%}
+.pw-wrap input{width:100%;padding-right:38px}
+.pw-eye{position:absolute;right:10px;background:none;border:0;color:var(--text-secondary);padding:4px;cursor:pointer;box-shadow:none}
+.pw-eye:hover{background:none;transform:none;color:var(--primary)}
+.back-link{display:inline-flex;align-items:center;gap:6px;color:var(--text-secondary);text-decoration:none;font-size:13px;font-weight:600;margin-bottom:12px}
+.back-link:hover{color:var(--primary)}
+
+/* Tables & Badges */
+.table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:#fff;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:12px 14px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;color:var(--text-primary)}
+th{background:var(--bg-sidebar);color:var(--text-primary);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.45px}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#FAF7FF}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+.badge.green{background:var(--pastel-green);color:#15803D}
+.badge.red{background:var(--pastel-pink);color:#BE123C}
+.badge.purple{background:#EDE5FF;color:var(--primary)}
+.badge.blue{background:var(--pastel-blue);color:#1D4ED8}
+.badge.yellow{background:var(--pastel-yellow);color:#B45309}
+.tag{background:var(--pastel-pink);color:#BE123C;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase}
+.notice-toast{background:var(--bg-card);border:1px solid var(--border);border-left:4px solid var(--primary);padding:12px 16px;border-radius:12px;margin-bottom:16px;color:var(--text-primary);font-weight:500;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow-sm)}
+.muted{color:var(--text-secondary);font-size:13px}
+
+/* Settings & Details */
+.settings-form{max-width:520px;display:grid;gap:14px}
+.settings-form label{display:grid;gap:6px;font-weight:600;font-size:13.5px}
+.settings-form input{margin:0;width:100%}
+summary{cursor:pointer;font-weight:600;color:var(--primary);font-size:13px}
+
+/* Responsive */
+@media(max-width:960px){
+ .grid-2,.grid-equal{grid-template-columns:1fr}
+}
+@media(max-width:860px){
+ aside.sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);height:100vh;box-shadow:var(--shadow-md)}
+ aside.sidebar.open{transform:translateX(0)}
+ .menu-toggle{display:grid}
+ header.topbar{padding:12px 16px}
+ main{padding:18px 16px}
+}
+</style>
+</head>
+<body class="{% if session.get('id') and u is defined and u %}portal{% endif %}">
+{% if session.get('id') and u is defined and u %}
+<aside class="sidebar" id="sidebar">
+ <div class="brand">
+  <div class="brand-icon"><i data-lucide="graduation-cap"></i></div>
+  <div><strong>CampusAI</strong><small>IPS Academy</small></div>
+ </div>
+ <a class="nav-link" href="/dashboard#overview"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+ {% if u.role=='admin' %}
+  <a class="nav-link" href="/dashboard#students"><i data-lucide="users"></i> Students</a>
+  <a class="nav-link" href="/dashboard#teachers"><i data-lucide="user-check"></i> Teachers</a>
+ {% endif %}
+ <a class="nav-link" href="/dashboard#classes"><i data-lucide="presentation"></i> Class Sessions</a>
+ <a class="nav-link" href="/dashboard#attendance"><i data-lucide="clipboard-check"></i> Attendance</a>
+ <a class="nav-link" href="/dashboard#timetable"><i data-lucide="calendar-clock"></i> Timetable</a>
+ <a class="nav-link" href="/dashboard#notices"><i data-lucide="megaphone"></i> Notices</a>
+ <a class="nav-link" href="/dashboard#holidays"><i data-lucide="calendar-days"></i> Academic Calendar</a>
+ <div style="margin:8px 10px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-secondary)">Academic &amp; AI</div>
+ <a class="nav-link" href="/academic"><i data-lucide="graduation-cap"></i> Academic Dashboard</a>
+ <a class="nav-link" href="/academic/subjects"><i data-lucide="book-open"></i> Semester Subjects</a>
+ <a class="nav-link" href="/academic/quiz"><i data-lucide="sparkles"></i> AI Quiz</a>
+ <a class="nav-link" href="/academic/teacher-tests"><i data-lucide="file-signature"></i> Teacher Tests</a>
+ <a class="nav-link" href="/academic/practice"><i data-lucide="file-check-2"></i> AI Practice Tests</a>
+ <a class="nav-link" href="/academic/daily-tasks"><i data-lucide="check-square"></i> Daily Tasks</a>
+ <a class="nav-link" href="/academic/coding"><i data-lucide="code-2"></i> Coding Arena</a>
+ <a class="nav-link" href="/academic/mock"><i data-lucide="clipboard-list"></i> Mock Examination</a>
+ <a class="nav-link" href="/academic/performance"><i data-lucide="bar-chart-3"></i> My Performance</a>
+ <a class="nav-link" href="/academic/leaderboard"><i data-lucide="trophy"></i> Leaderboard</a>
+ <a class="nav-link" href="/academic/achievements"><i data-lucide="award"></i> Achievements</a>
+ {% if u.role=='admin' %}
+  <a class="nav-link" href="/academic/syllabus"><i data-lucide="file-text"></i> Syllabus Management</a>
+  <a class="nav-link" href="/academic/admin"><i data-lucide="sliders"></i> Academic Admin</a>
+  <a class="nav-link" href="/dashboard#chatbot"><i data-lucide="bot"></i> Campus Assistant</a>
+  <a class="nav-link" href="/dashboard#settings"><i data-lucide="settings"></i> Settings</a>
+ {% elif u.role=='teacher' %}
+  <a class="nav-link" href="/academic/teacher"><i data-lucide="book-marked"></i> Teacher Academic</a>
+ {% endif %}
+ <a class="nav-link bottom" href="/logout"><i data-lucide="log-out"></i> Logout</a>
+</aside>
+<div class="app-shell">
+<header class="topbar">
+ <div class="topbar-left">
+  <button type="button" class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Toggle menu"><i data-lucide="menu"></i></button>
+  <div class="global-search">
+   <i data-lucide="search"></i>
+   <input id="globalSearchInput" type="search" placeholder="Search student, teacher or notice..." oninput="globalQuickSearch(this.value)">
+  </div>
+ </div>
+ <div class="topbar-right">
+  <button type="button" class="icon-btn" onclick="location.hash='#notices'" title="Campus Notices">
+   <i data-lucide="bell"></i>
+   {% if notices is defined and notices %}<span class="dot"></span>{% endif %}
+  </button>
+  <div class="user-dropdown">
+   <button type="button" class="user-pill" onclick="document.getElementById('userMenu').classList.toggle('open')">
+    <img src="{{url_for('profile_image',kind='photo',uid=u.id) if u.photo else '/static/ips-campus.png'}}" alt="{{u.name}}">
+    <div class="u-meta">
+     <span class="u-name">{{u.name}}</span>
+     <span class="u-role">{{u.role}}</span>
+    </div>
+    <i data-lucide="chevron-down" style="width:15px;height:15px;color:var(--text-secondary)"></i>
+   </button>
+   <div class="dropdown-menu" id="userMenu">
+    {% if u.role=='admin' %}<a href="#settings" onclick="document.getElementById('userMenu').classList.remove('open')"><i data-lucide="settings" style="width:15px;height:15px"></i> Settings</a>{% endif %}
+    <a href="/logout"><i data-lucide="log-out" style="width:15px;height:15px"></i> Logout</a>
+   </div>
+  </div>
+ </div>
+</header>
+{% endif %}
+<main>
+{% for m in get_flashed_messages() %}<div class="notice-toast"><span>{{m}}</span></div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+{% if session.get('id') and u is defined and u %}
+</div>
+{% endif %}
+<script>
+function show(){
+ let id=location.hash.slice(1)||'overview';
+ if(!document.getElementById(id))id='overview';
+ document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===id));
+ document.querySelectorAll('aside.sidebar a.nav-link').forEach(e=>e.classList.toggle('active',e.getAttribute('href')==='#'+id));
+ document.getElementById('sidebar')?.classList.remove('open');
+}
+window.addEventListener('hashchange',show);show();
+function filterRows(input){
+ const q=input.value.toLowerCase();
+ input.closest('section,.card').querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.innerText.toLowerCase().includes(q));
+}
+function globalQuickSearch(val){
+ const active=document.querySelector('.page.active');
+ if(!active)return;
+ active.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.innerText.toLowerCase().includes(val.toLowerCase()));
+}
+function togglePw(btn){const i=btn.previousElementSibling;i.type=i.type==='password'?'text':'password';}
+document.querySelectorAll('form[method=post]').forEach(f=>{if(location.pathname==='/dashboard')f.action='/dashboard'+location.hash;});
+window.addEventListener('hashchange',()=>document.querySelectorAll('form[method=post]').forEach(f=>f.action='/dashboard'+location.hash));
+document.querySelectorAll("form[method=post]").forEach(f=>f.addEventListener("submit",()=>{let i=document.createElement("input");i.type="hidden";i.name="page";i.value=location.hash.slice(1)||"overview";f.appendChild(i)}));
+document.addEventListener('click',e=>{const dd=document.querySelector('.user-dropdown');if(dd&&!dd.contains(e.target))document.getElementById('userMenu')?.classList.remove('open');});
+(function(){
+ const sb=document.getElementById('sidebar');
+ if(!sb)return;
+ const saved=sessionStorage.getItem('sidebarScroll');
+ if(saved)sb.scrollTop=parseInt(saved,10);
+ sb.addEventListener('scroll',()=>sessionStorage.setItem('sidebarScroll',sb.scrollTop));
+})();
+if(window.lucide)lucide.createIcons();
+</script>
+</body>
+</html>

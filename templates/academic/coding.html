@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+ <div>
+  <h1>Coding Arena</h1>
+  <p>Practice Python, Java, C, C++, JavaScript, SQL, HTML, CSS &amp; React with Monaco Editor and isolated execution.</p>
+ </div>
+</div>
+
+<div class="grid-2" style="grid-template-columns:1fr 1.4fr">
+ <section>
+  <h2><i data-lucide="code-2" style="width:18px;height:18px;color:var(--primary)"></i> Coding Challenges</h2>
+  <select id="langSelect" onchange="changeLang(this.value)" style="width:100%;margin-bottom:12px">
+   {% for l in languages %}<option value="{{l}}">{{l}}</option>{% endfor %}
+  </select>
+  {% for ch in challenges %}
+   <div onclick="loadChallenge({{ch.id}}, {{ch.language|tojson}}, {{ch.title|tojson}}, {{ch.prompt|tojson}}, {{ch.starter_code|tojson}}, {{ch.hint|tojson}})" style="padding:12px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;cursor:pointer">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+     <strong>{{ch.title}}</strong>
+     <span class="badge purple">{{ch.language}} · {{ch.difficulty}}</span>
+    </div>
+    <p class="muted" style="margin:4px 0 0;font-size:12.5px">{{ch.prompt[:90]}}...</p>
+   </div>
+  {% else %}
+   <p class="muted">No challenges added yet. You can still write &amp; run code in any language on the right!</p>
+  {% endfor %}
+  <div id="challengeBox" style="display:none;margin-top:12px;padding:12px;background:var(--bg-main);border:1px solid var(--border);border-radius:12px">
+   <strong id="chTitle"></strong>
+   <p id="chPrompt" style="font-size:13px;margin:6px 0"></p>
+   <details><summary>AI Hint</summary><p id="chHint" class="muted" style="font-size:12.5px;margin:4px 0 0"></p></details>
+  </div>
+ </section>
+
+ <section>
+  <div id="monacoContainer" style="height:360px;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:12px"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+   <button type="button" class="outline" onclick="runCode('run')"><i data-lucide="play" style="width:15px;height:15px"></i> Run Code</button>
+   <button type="button" onclick="runCode('submit')"><i data-lucide="check-circle" style="width:15px;height:15px"></i> Submit Solution</button>
+  </div>
+  <pre id="codeOutput" style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px;min-height:90px;white-space:pre-wrap;font-size:13px;margin:0">Output will appear here...</pre>
+ </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+<script>
+let editor, activeChallengeId=null;
+const monacoLangMap={'Python':'python','Java':'java','C':'c','C++':'cpp','JavaScript':'javascript','SQL':'sql','HTML':'html','CSS':'css','React':'javascript'};
+require.config({paths:{'vs':'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs'}});
+require(['vs/editor/editor.main'],function(){
+ editor=monaco.editor.create(document.getElementById('monacoContainer'),{
+  value:'print("Hello CampusAI!")\n',
+  language:'python',
+  theme:'vs',
+  automaticLayout:true,
+  minimap:{enabled:false}
+ });
+});
+function changeLang(l){
+ if(editor)monaco.editor.setModelLanguage(editor.getModel(),monacoLangMap[l]||'plaintext');
+}
+function loadChallenge(id,lang,title,prompt,starter,hint){
+ activeChallengeId=id;
+ document.getElementById('langSelect').value=lang;
+ changeLang(lang);
+ if(editor&&starter)editor.setValue(starter);
+ document.getElementById('challengeBox').style.display='block';
+ document.getElementById('chTitle').textContent=title;
+ document.getElementById('chPrompt').textContent=prompt;
+ document.getElementById('chHint').textContent=hint||'Break the problem into smaller steps.';
+}
+async function runCode(mode){
+ const out=document.getElementById('codeOutput');
+ out.textContent='Executing in isolated sandbox...';
+ const res=await fetch('/academic/coding',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','X-CSRF-Token':'{{csrf_token()}}'},
+  body:JSON.stringify({language:document.getElementById('langSelect').value,code:editor.getValue(),challenge_id:activeChallengeId,mode:mode})
+ });
+ const d=await res.json();
+ out.textContent=d.output+(d.xp?'\\n\\n[+'+d.xp+' XP Earned!]':'');
+}
+</script>
+{% endblock %}

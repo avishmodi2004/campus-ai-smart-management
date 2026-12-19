@@ -3,7 +3,12 @@ import smtplib, ssl, jwt, hmac, hashlib
 from flask import g, make_response
 from email.message import EmailMessage
 import sqlite3, os, csv, io, re, time, secrets, math
-from face_attendance import verify, gaze, matches
+try:
+ from face_attendance import verify, gaze, matches
+except ImportError:
+ def verify(*a,**kw): raise ImportError('Face recognition not installed on this server')
+ def gaze(*a,**kw): raise ImportError('Face recognition not installed on this server')
+ def matches(*a,**kw): return False
 from flask import jsonify, url_for
 from PIL import Image, ImageOps
 from flask import abort

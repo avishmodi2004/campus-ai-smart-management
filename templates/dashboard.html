@@ -39,12 +39,10 @@
    <a class="qa-btn" href="#teachers"><div class="qa-icon purple"><i data-lucide="user-cog"></i></div>Register Teacher</a>
    <a class="qa-btn" href="#classes"><div class="qa-icon green"><i data-lucide="play-circle"></i></div>Class Sessions</a>
    <a class="qa-btn" href="#notices"><div class="qa-icon pink"><i data-lucide="megaphone"></i></div>Publish Notice</a>
-   <a class="qa-btn" href="#timetable"><div class="qa-icon yellow"><i data-lucide="calendar-clock"></i></div>Timetable</a>
    <a class="qa-btn" href="#holidays"><div class="qa-icon purple"><i data-lucide="calendar-days"></i></div>Add Holiday</a>
   {% else %}
    <a class="qa-btn" href="#classes"><div class="qa-icon green"><i data-lucide="presentation"></i></div>Class Sessions</a>
    <a class="qa-btn" href="#attendance"><div class="qa-icon blue"><i data-lucide="clipboard-check"></i></div>Attendance</a>
-   <a class="qa-btn" href="#timetable"><div class="qa-icon yellow"><i data-lucide="calendar-clock"></i></div>Timetable</a>
    <a class="qa-btn" href="#notices"><div class="qa-icon pink"><i data-lucide="megaphone"></i></div>Notices</a>
    <a class="qa-btn" href="#holidays"><div class="qa-icon purple"><i data-lucide="calendar-days"></i></div>Holidays</a>
   {% endif %}
@@ -117,37 +115,6 @@
    <button type="submit"><i data-lucide="plus" style="width:16px;height:16px"></i> Register {{role|title}}</button>
   </form>
  </section>
-
- {% if u.role=='admin' %}
- <section>
-  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
-  <form method="post" enctype="multipart/form-data">
-   <input type="hidden" name="csrf" value="{{csrf_token()}}">
-   <input type="hidden" name="action" value="upload_timetable">
-   <input name="semester" placeholder="Semester (e.g. 5)" required>
-   <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
-   <input type="file" name="timetable_file" accept=".pdf,image/*" required>
-   <button type="submit">Upload Timetable</button>
-  </form>
- </section>
- {% endif %}
-
- {% if timetable_files %}
- <section>
-  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
-  {% for tf in timetable_files %}
-   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
-    <div style="display:flex;gap:8px">
-     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
-     {% if u.role=='admin' %}
-     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
-     {% endif %}
-    </div>
-   </div>
-  {% endfor %}
- </section>
- {% endif %}
 
  <section>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -296,6 +263,19 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
    </div>
   </form>
  </section>
+ <section>
+  <h2><i data-lucide="user-plus" style="width:18px;height:18px;color:var(--primary)"></i> Add New Admin (Multiple Admins)</h2>
+  <form method="post">
+   <input type="hidden" name="csrf" value="{{csrf_token()}}">
+   <input type="hidden" name="action" value="add_admin">
+   <input name="id" placeholder="Admin ID (e.g. ADMIN2)" required>
+   <input name="username" placeholder="Username" required>
+   <input name="name" placeholder="Full Name" required>
+   <input type="email" name="email" placeholder="College Email">
+   <input type="password" name="password" placeholder="Password (min 6 chars)" minlength="6" required>
+   <button type="submit">Create Admin</button>
+  </form>
+ </section>
 </div>
 {% endif %}
 
@@ -362,10 +342,13 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
       <td>
        {% if x.active and (u.role=='teacher' or (u.role=='student' and x.day==today)) %}
         {% if u.role=='teacher' %}
-         <form method="post"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="class_id" value="{{x.id}}"><button class="danger sm" name="action" value="end">End Class</button></form>
+         <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="class_id" value="{{x.id}}"><button class="danger sm" name="action" value="end">End Class</button></form>
         {% else %}
          <button type="button" class="sm" onclick="startFace({{x.id}})"><i data-lucide="scan-face" style="width:14px;height:14px"></i> Scan Face &amp; Mark</button>
         {% endif %}
+       {% endif %}
+       {% if u.role in ('admin','teacher') %}
+        <form method="post" style="display:inline" onsubmit="return confirm('Delete this class session?')"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="class_id" value="{{x.id}}"><button class="danger sm" name="action" value="delete_class">Delete</button></form>
        {% endif %}
       </td>
      </tr>
@@ -393,37 +376,6 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
   <div class="stat-card purple"><div class="stat-icon"><i data-lucide="percent"></i></div><div><span>Attendance %</span><h3>{{attendance_pct}}%</h3></div></div>
   {% endif %}
  </div>
-
- {% if u.role=='admin' %}
- <section>
-  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
-  <form method="post" enctype="multipart/form-data">
-   <input type="hidden" name="csrf" value="{{csrf_token()}}">
-   <input type="hidden" name="action" value="upload_timetable">
-   <input name="semester" placeholder="Semester (e.g. 5)" required>
-   <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
-   <input type="file" name="timetable_file" accept=".pdf,image/*" required>
-   <button type="submit">Upload Timetable</button>
-  </form>
- </section>
- {% endif %}
-
- {% if timetable_files %}
- <section>
-  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
-  {% for tf in timetable_files %}
-   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
-    <div style="display:flex;gap:8px">
-     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
-     {% if u.role=='admin' %}
-     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
-     {% endif %}
-    </div>
-   </div>
-  {% endfor %}
- </section>
- {% endif %}
 
  <section>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -465,29 +417,9 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
  <div class="page-header">
   <div>
    <h1>Timetable</h1>
-   <p>View and manage weekly class schedules.</p>
+   <p>Upload and view semester-wise class timetables.</p>
   </div>
  </div>
-
- {% if u.role=='admin' %}
- <section>
-  <h2><i data-lucide="plus-circle" style="width:18px;height:18px;color:var(--primary)"></i> Add Timetable Slot</h2>
-  <form method="post">
-   <input type="hidden" name="csrf" value="{{csrf_token()}}">
-   <input type="hidden" name="action" value="add_timetable">
-   <input name="semester" placeholder="Semester" required>
-   <select name="day_of_week" required>
-    <option value="Monday">Monday</option><option value="Tuesday">Tuesday</option>
-    <option value="Wednesday">Wednesday</option><option value="Thursday">Thursday</option>
-    <option value="Friday">Friday</option><option value="Saturday">Saturday</option>
-   </select>
-   <input name="time_slot" placeholder="Time (e.g. 09:00 - 10:00)" required>
-   <input name="subject" placeholder="Subject" required>
-   <input name="teacher" placeholder="Teacher name" required>
-   <button type="submit"><i data-lucide="plus" style="width:15px;height:15px"></i> Add Slot</button>
-  </form>
- </section>
- {% endif %}
 
  {% if u.role=='admin' %}
  <section>
@@ -503,7 +435,6 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
  </section>
  {% endif %}
 
- {% if timetable_files %}
  <section>
   <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
   {% for tf in timetable_files %}
@@ -516,38 +447,9 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
      {% endif %}
     </div>
    </div>
+  {% else %}
+   <p class="muted">No timetable uploaded yet.</p>
   {% endfor %}
- </section>
- {% endif %}
-
- <section>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-   <h2 style="margin:0"><i data-lucide="calendar-clock" style="width:18px;height:18px;color:var(--primary)"></i> Weekly Schedule</h2>
-   <input placeholder="Filter by day, subject or teacher..." oninput="filterRows(this)" style="min-width:240px">
-  </div>
-  <div class="table-wrap">
-   <table>
-    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Semester</th><th>Teacher</th>{% if u.role=='admin' %}<th>Action</th>{% endif %}</tr></thead>
-    <tbody>
-     {% for t in timetable %}
-     <tr>
-      <td><span class="badge purple">{{t.day_of_week}}</span></td>
-      <td>{{t.time_slot}}</td>
-      <td><strong>{{t.subject}}</strong></td>
-      <td>{{t.semester}}</td>
-      <td>{{t.teacher}}</td>
-      {% if u.role=='admin' %}
-      <td>
-       <form method="post"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable"><input type="hidden" name="id" value="{{t.id}}"><button class="danger sm">Remove</button></form>
-      </td>
-      {% endif %}
-     </tr>
-     {% else %}
-     <tr><td colspan="6" class="muted">No timetable entries yet.</td></tr>
-     {% endfor %}
-    </tbody>
-   </table>
-  </div>
  </section>
 </div>
 
@@ -567,11 +469,21 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
    <input type="hidden" name="csrf" value="{{csrf_token()}}">
    <input type="hidden" name="action" value="notice">
    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <input type="email" name="college_email" placeholder="College Email (Sender / Reply-To)" style="min-width:220px">
     <input name="title" placeholder="Notice title" required style="flex:1;min-width:220px">
-    <select name="audience">
+    <select name="audience" id="noticeAudience" onchange="document.getElementById('personalStudentWrap').style.display=this.value==='personal'?'block':'none'">
      <option value="all">Everyone</option>
-     <option value="student">Students</option>
-     <option value="teacher">Teachers</option>
+     <option value="student">All Students</option>
+     <option value="teacher">All Teachers</option>
+     <option value="personal">Personal Student</option>
+    </select>
+   </div>
+   <div id="personalStudentWrap" style="display:none">
+    <select name="target_student_id" style="width:100%">
+     <option value="">-- Select Student (ID · Name · Sem · Email) --</option>
+     {% for st in users if st.role=='student' %}
+      <option value="{{st.id}}">{{st.id}} · {{st.name}} · Sem {{st.semester}} · {{st.email or 'No email'}}</option>
+     {% endfor %}
     </select>
    </div>
    <textarea name="body" required placeholder="Notice message" rows="4" style="width:100%"></textarea>

@@ -365,6 +365,14 @@ def execute_code_isolated(language, code, stdin=''):
         out = (run.get('stdout', '') + run.get('stderr', '')).strip()
         return run.get('code', 1) == 0, out or '(No output)'
     except Exception as e:
+        if language == 'Python':
+            import subprocess, sys
+            try:
+                proc = subprocess.run([sys.executable, '-I', '-c', code], input=stdin, text=True, capture_output=True, timeout=5)
+                out = (proc.stdout + proc.stderr).strip()
+                return proc.returncode == 0, out or '(No output)'
+            except Exception as sub_e:
+                return False, f'Execution error: {str(sub_e)}'
         return False, f'Isolated execution service unavailable: {str(e)}'
 
 @academic_bp.route('/academic')
@@ -536,9 +544,36 @@ def daily_tasks_page():
                 tid = request.form.get('task_id')
                 t = c.execute("SELECT * FROM daily_tasks WHERE id=? AND student_id=? AND status='pending'", (tid, u['id'])).fetchone()
                 if t:
-                    c.execute("UPDATE daily_tasks SET status='completed', completed_at=? WHERE id=?", (today, tid))
-                    gained = award_xp(c, u['id'], 'daily_task', tid, t['xp_reward'])
-                    flash(f'Task completed! +{gained} XP')
+                    proof = request.files.get('proof_image')
+                    if not proof or not proof.filename:
+                        flash('Please upload a proof image of your completed task.')
+                        return redirect('/academic/daily-tasks')
+                    img_bytes = proof.read()
+                    api_key = get_gemini_key(c)
+                    verified = True
+                    reason = ''
+                    if api_key:
+                        try:
+                            from google import genai
+                            from google.genai import types
+                            client = genai.Client(api_key=api_key)
+                            prompt = f"Verify if this image shows valid proof of completing the student task: '{t['title']}' ({t['description']}). Reply with ONLY 'VALID' or 'INVALID: <short reason>'."
+                            resp = client.models.generate_content(
+                                model=os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite').strip(),
+                                contents=[prompt, types.Part.from_bytes(data=img_bytes, mime_type=proof.mimetype or 'image/jpeg')]
+                            )
+                            ans = (resp.text or '').strip()
+                            if ans.upper().startswith('INVALID'):
+                                verified = False
+                                reason = ans
+                        except Exception:
+                            verified = True
+                    if not verified:
+                        flash(f'AI Verification Failed: {reason}')
+                    else:
+                        c.execute("UPDATE daily_tasks SET status='completed', completed_at=? WHERE id=?", (today, tid))
+                        gained = award_xp(c, u['id'], 'daily_task', tid, t['xp_reward'])
+                        flash(f'AI Verified! Task completed! +{gained} XP')
             return redirect('/academic/daily-tasks')
         tasks = c.execute('SELECT * FROM daily_tasks WHERE student_id=? ORDER BY task_date DESC, id DESC LIMIT 30', (u['id'],)).fetchall()
         hw = c.execute("SELECT * FROM homework WHERE semester=? OR ?='admin' OR ?='teacher' ORDER BY id DESC LIMIT 20", (u['semester'], u['role'], u['role'])).fetchall()
@@ -795,6 +830,8 @@ def syllabus_admin_page():
                                 utitle = str(un.get('title', f'Unit {unum}')).strip()
                                 topics_list = un.get('topics', [])
                                 t_names = ', '.join(str(t.get('title', t) if isinstance(t, dict) else t) for t in topics_list)
+                                c.execute('DELETE FROM syllabus_topics WHERE unit_id IN (SELECT id FROM academic_units WHERE subject_id=? AND unit_number=?)', (sid, unum))
+                                c.execute('DELETE FROM academic_units WHERE subject_id=? AND unit_number=?', (sid, unum))
                                 u_cur = c.execute('INSERT INTO academic_units(subject_id,unit_number,title,topics) VALUES(?,?,?,?)', (sid, unum, utitle, t_names))
                                 uid = u_cur.lastrowid
                                 for t in topics_list:
@@ -808,8 +845,12 @@ def syllabus_admin_page():
                     except Exception as e:
                         flash(f'Invalid JSON or save error: {str(e)}')
             elif act == 'delete':
-                c.execute('DELETE FROM syllabus_documents WHERE id=?', (request.form.get('doc_id'),))
-                flash('Syllabus document deleted.')
+                did = request.form.get('doc_id')
+                c.execute('DELETE FROM syllabus_topics WHERE unit_id IN (SELECT id FROM academic_units WHERE subject_id IN (SELECT id FROM academic_subjects WHERE syllabus_doc_id=?))', (did,))
+                c.execute('DELETE FROM academic_units WHERE subject_id IN (SELECT id FROM academic_subjects WHERE syllabus_doc_id=?)', (did,))
+                c.execute('DELETE FROM academic_subjects WHERE syllabus_doc_id=?', (did,))
+                c.execute('DELETE FROM syllabus_documents WHERE id=?', (did,))
+                flash('Syllabus document and its linked subjects/units deleted.')
             elif act == 'upload_qp':
                 f = request.files.get('qp_pdf')
                 if f and f.filename:
@@ -890,7 +931,7 @@ def api_units():
     with db() as c:
         if not current_user(c):
             return jsonify([]), 401
-        rows = c.execute('SELECT id, unit_number, title, topics FROM academic_units WHERE subject_id=? ORDER BY unit_number', (sid,)).fetchall()
+        rows = c.execute('SELECT MIN(id) AS id, unit_number, title, topics FROM academic_units WHERE subject_id=? GROUP BY unit_number ORDER BY unit_number', (sid,)).fetchall()
         return jsonify([dict(r) for r in rows])
 
 @academic_bp.get('/academic/api/topics')

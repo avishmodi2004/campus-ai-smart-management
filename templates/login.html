@@ -63,6 +63,15 @@ main{max-width:none;padding:0}
    </div>
    <button type="submit">Sign In <i data-lucide="arrow-right" style="width:16px;height:16px"></i></button>
   </form>
+  <details style="margin-top:14px">
+   <summary style="cursor:pointer;font-size:13px;color:var(--primary);font-weight:600;text-align:center">Forgot Password? Request Admin (AI Verified)</summary>
+   <form method="post" action="/forgot-password" style="margin-top:10px;display:grid;gap:8px">
+    <input type="hidden" name="csrf" value="{{csrf_token()}}">
+    <input name="student_id" placeholder="Student Unique ID" required>
+    <input name="reason" placeholder="Reason for password reset" required>
+    <button type="submit" style="background:var(--primary)">Request 5-Min Temp Password</button>
+   </form>
+  </details>
  </div>
 </div>
 <script>

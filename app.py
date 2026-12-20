@@ -69,6 +69,7 @@ with db() as c:
  c.execute('CREATE TABLE IF NOT EXISTS revoked_tokens(jti TEXT PRIMARY KEY, expires REAL)')
  c.execute('CREATE TABLE IF NOT EXISTS timetable(id INTEGER PRIMARY KEY, semester TEXT, day_of_week TEXT, time_slot TEXT, subject TEXT, teacher TEXT)')
  c.execute('CREATE TABLE IF NOT EXISTS timetable_files(id INTEGER PRIMARY KEY, semester TEXT, title TEXT, filename TEXT, file_blob BLOB, created_at TEXT DEFAULT CURRENT_TIMESTAMP)')
+ if 'tt_type' not in [r[1] for r in c.execute('PRAGMA table_info(timetable_files)')]: c.execute("ALTER TABLE timetable_files ADD COLUMN tt_type TEXT DEFAULT 'class'")
  if 'started_at' not in [r[1] for r in c.execute('PRAGMA table_info(classes)')]: c.execute('ALTER TABLE classes ADD COLUMN started_at REAL')
  c.execute("CREATE UNIQUE INDEX IF NOT EXISTS verified_email_unique ON users(lower(email)) WHERE email_verified=1")
  for col,typ in [('description',"TEXT DEFAULT ''"),('category',"TEXT DEFAULT 'General'")]:
@@ -363,7 +364,7 @@ def dashboard():
     elif role=='admin' and action=='upload_timetable':
      tf=request.files.get('timetable_file')
      if not tf or not tf.filename: raise ValueError('Select a timetable file (PDF/Image)')
-     c.execute('INSERT INTO timetable_files(semester,title,filename,file_blob) VALUES(?,?,?,?)',(f.get('semester','').strip(),f.get('title','').strip() or tf.filename,tf.filename,tf.read()))
+     c.execute('INSERT INTO timetable_files(semester,title,filename,file_blob,tt_type) VALUES(?,?,?,?,?)',(f.get('semester','').strip(),f.get('title','').strip() or tf.filename,tf.filename,tf.read(),f.get('tt_type','class')))
     elif role=='admin' and action=='delete_timetable_file': c.execute('DELETE FROM timetable_files WHERE id=?',(f['id'],))
     elif role=='teacher' and action=='start':
      c.execute('UPDATE classes SET active=0 WHERE active=1 AND started_at IS NOT NULL AND started_at<?',(time.time()-300,))
@@ -416,7 +417,8 @@ def dashboard():
   notices=c.execute("SELECT * FROM notices WHERE ?='admin' OR audience='all' OR audience=? OR audience=? ORDER BY id DESC",(role,role,f"personal:{u['id']}")).fetchall()
   removed=c.execute('SELECT * FROM removed_attendance ORDER BY removed_at DESC').fetchall() if role=='admin' else []
   timetable=c.execute('SELECT * FROM timetable '+('WHERE trim(lower(semester))=trim(lower(?))' if role=='student' else 'WHERE lower(teacher)=lower(?)' if role=='teacher' else '')+' ORDER BY day_of_week, time_slot',(u['semester'],) if role=='student' else (u['name'],) if role=='teacher' else ()).fetchall()
-  timetable_files=c.execute('SELECT id,semester,title,filename,created_at FROM timetable_files '+('WHERE trim(lower(semester))=trim(lower(?))' if role=='student' else '')+' ORDER BY id DESC',(u['semester'],) if role=='student' else ()).fetchall()
+  sem_num=''.join(ch for ch in (u['semester'] or '') if ch.isdigit())
+  timetable_files=c.execute('SELECT id,semester,title,filename,tt_type,created_at FROM timetable_files '+("WHERE trim(lower(semester))=trim(lower(?)) OR lower(semester) IN ('all','') OR (?!='' AND instr(semester,?)>0)" if role=='student' else '')+' ORDER BY id DESC',(u['semester'],sem_num,sem_num) if role=='student' else ()).fetchall()
   cal_events=c.execute('SELECT * FROM calendar_events '+("WHERE semester='' OR semester=?" if role=='student' else '')+' ORDER BY event_date, start_time',(u['semester'],) if role=='student' else ()).fetchall()
  attendance_pct=round((len(records)/len(classes))*100,1) if role=='student' and classes else 0
  return render_template('dashboard.html',u=u,users=users,classes=classes,records=records,holidays=holidays,today=today,notices=notices,removed=removed,attendance_pct=attendance_pct,timetable=timetable,timetable_files=timetable_files,cal_events=cal_events)

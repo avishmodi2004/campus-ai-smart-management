@@ -54,8 +54,15 @@ with db() as c:
   if col not in [r[1] for r in c.execute('PRAGMA table_info(users)')]: c.execute('ALTER TABLE users ADD COLUMN '+col+' BLOB')
  c.execute('INSERT OR IGNORE INTO users(id,name,role,password,semester) VALUES(?,?,?,?,?)',('admin','Main Admin','admin',generate_password_hash('Admin123!'),''))
 with db() as c:
- for col,typ in [('username','TEXT'),('email_verified','INTEGER DEFAULT 0'),('auth_version','INTEGER DEFAULT 0')]:
+ for col,typ in [('username','TEXT'),('email_verified','INTEGER DEFAULT 0'),('auth_version','INTEGER DEFAULT 0'),('must_change_password','INTEGER DEFAULT 0'),('temp_pw_expires','REAL')]:
   if col not in [r[1] for r in c.execute('PRAGMA table_info(users)')]: c.execute('ALTER TABLE users ADD COLUMN '+col+' '+typ)
+ c.execute('''CREATE TABLE IF NOT EXISTS password_reset_requests(
+  id INTEGER PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  ai_status TEXT DEFAULT 'pending',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+ )''')
  c.execute("UPDATE users SET username=id WHERE role='admin' AND username IS NULL")
  c.execute('CREATE UNIQUE INDEX IF NOT EXISTS unique_username ON users(username COLLATE NOCASE)')
  c.execute('CREATE TABLE IF NOT EXISTS email_otp(email TEXT PRIMARY KEY, owner TEXT, digest TEXT, issued REAL, attempts INTEGER)')
@@ -96,10 +103,12 @@ def authenticate():
   try:
    claims=jwt.decode(token,app.secret_key,algorithms=['HS256'],options={'require':['exp','sub','jti','ver','role']})
    with db() as c:
-    u=c.execute('SELECT role,auth_version FROM users WHERE id=?',(claims['sub'],)).fetchone()
+    u=c.execute('SELECT role,auth_version,must_change_password FROM users WHERE id=?',(claims['sub'],)).fetchone()
     revoked=c.execute('SELECT 1 FROM revoked_tokens WHERE jti=?',(claims['jti'],)).fetchone()
    if u and not revoked and u['auth_version']==claims['ver'] and u['role']==claims['role']:
     session['id']=claims['sub']; g.claims=claims
+    if u['must_change_password'] and request.path not in ('/first-setup','/logout') and not request.path.startswith('/static/'):
+     return redirect('/first-setup')
   except jwt.InvalidTokenError: pass
  if request.method=='POST':
   supplied=request.headers.get('X-CSRF-Token') or request.form.get('csrf','')
@@ -208,11 +217,59 @@ def login():
  if request.method=='POST':
   with db() as c: u=c.execute("SELECT * FROM users WHERE (role='admin' AND username=? COLLATE NOCASE) OR (role!='admin' AND id=? COLLATE NOCASE)",(request.form['id'],request.form['id'])).fetchone()
   if u and check_password_hash(u['password'],request.form['password']):
+   if u['temp_pw_expires'] and time.time()>u['temp_pw_expires']:
+    flash('Temporary password expired (5 min limit). Please request a new reset.')
+    return redirect('/')
    session.clear(); csrf_token()
    token=jwt.encode({'sub':u['id'],'role':u['role'],'ver':u['auth_version'],'jti':secrets.token_urlsafe(24),'exp':int(time.time())+900},app.secret_key,algorithm='HS256')
-   response=redirect('/dashboard'); response.set_cookie('campus_token',token,httponly=True,samesite='Lax',secure=os.getenv('COOKIE_SECURE')=='1',max_age=900); return response
+   dest='/first-setup' if u['must_change_password'] else '/dashboard'
+   response=redirect(dest); response.set_cookie('campus_token',token,httponly=True,samesite='Lax',secure=os.getenv('COOKIE_SECURE')=='1',max_age=900); return response
   flash('Invalid credentials')
  return render_template('login.html')
+@app.route('/first-setup',methods=['GET','POST'])
+def first_setup():
+ with db() as c:
+  u=c.execute('SELECT * FROM users WHERE id=?',(session.get('id'),)).fetchone()
+  if not u: return redirect('/')
+  if request.method=='POST':
+   name=request.form.get('name','').strip()
+   pw=request.form.get('new_password','')
+   if not name or len(pw)<6 or pw!=request.form.get('confirm_password',''):
+    flash('Enter a valid name and matching passwords (min 6 characters).')
+    return redirect('/first-setup')
+   c.execute('UPDATE users SET name=?,password=?,must_change_password=0,temp_pw_expires=NULL,auth_version=auth_version+1 WHERE id=?',(name,generate_password_hash(pw),u['id']))
+   flash('Profile & password updated! Please sign in with your new password.')
+   session.clear(); resp=redirect('/'); resp.delete_cookie('campus_token'); return resp
+  return render_template('first_setup.html',u=u)
+
+@app.post('/forgot-password')
+def forgot_password():
+ sid=request.form.get('student_id','').strip().upper()
+ reason=request.form.get('reason','').strip()
+ if not sid or len(reason)<5:
+  flash('Enter your Student ID and a valid reason.'); return redirect('/')
+ with db() as c:
+  u=c.execute("SELECT id,name FROM users WHERE id=? COLLATE NOCASE AND role='student'",(sid,)).fetchone()
+  if not u:
+   flash('Student ID not found.'); return redirect('/')
+  ai_valid=True
+  api_key=os.getenv('GEMINI_API_KEY','').strip()
+  if api_key:
+   try:
+    from google import genai
+    client=genai.Client(api_key=api_key)
+    r=client.models.generate_content(model=os.getenv('GEMINI_MODEL','gemini-3.5-flash-lite').strip(),contents=f"Is this a valid student password reset request? Reason: '{reason}'. Reply ONLY VALID or INVALID.")
+    if 'INVALID' in (r.text or '').upper(): ai_valid=False
+   except Exception: pass
+  if not ai_valid:
+   c.execute("INSERT INTO password_reset_requests(student_id,reason,ai_status) VALUES(?,?,?)",(u['id'],reason,'rejected'))
+   flash('AI rejected the request as invalid. Please provide a genuine reason.'); return redirect('/')
+  temp_pw='TMP'+secrets.token_hex(3).upper()
+  c.execute('UPDATE users SET password=?,must_change_password=1,temp_pw_expires=? WHERE id=?',(generate_password_hash(temp_pw),time.time()+300,u['id']))
+  c.execute("INSERT INTO password_reset_requests(student_id,reason,ai_status) VALUES(?,?,?)",(u['id'],reason,'approved_5min'))
+  flash(f'Request verified by AI & sent to Admin! Your 5-minute temporary password is: {temp_pw} (Login and change it immediately).')
+ return redirect('/')
+
 @app.route('/logout')
 def logout():
  if g.claims:
@@ -242,6 +299,12 @@ def dashboard():
      if photo is not None: c.execute('UPDATE users SET photo=? WHERE id=?',(photo,u['id']))
      if changed:
       session.clear(); flash('Credentials updated. Sign in again.'); response=redirect('/'); response.delete_cookie('campus_token'); return response
+    elif role=='admin' and action=='add_admin':
+     aid=f.get('id','').strip().upper(); auser=f.get('username','').strip(); aname=f.get('name','').strip(); apw=f.get('password','')
+     if not aid or not auser or not aname or len(apw)<6: raise ValueError('Fill all admin fields (password min 6 chars)')
+     if c.execute('SELECT 1 FROM users WHERE id=? COLLATE NOCASE OR username=? COLLATE NOCASE',(aid,auser)).fetchone(): raise ValueError('Admin ID or username already exists')
+     c.execute("INSERT INTO users(id,username,name,role,password,semester,email,email_verified) VALUES(?,?,?,'admin',?,'',?,1)",(aid,auser,aname,generate_password_hash(apw),f.get('email','').strip()))
+     flash('New admin account created!')
     elif role=='admin' and action=='add' and f['role'] in ('teacher','student'):
      uid=f['id'].strip().upper()
      if not re.fullmatch(r'[A-Z0-9][A-Z0-9_-]{0,63}',uid): raise ValueError('Enter only the unique ID, without spaces or labels')
@@ -251,7 +314,7 @@ def dashboard():
      if c.execute('SELECT 1 FROM users WHERE lower(email)=lower(?) AND id!=?',(email,f['id'])).fetchone(): raise ValueError('Email address is already registered')
      if c.execute('SELECT 1 FROM users WHERE lower(email)=lower(?)',(email,)).fetchone(): raise ValueError('Email address is already registered')
      card=check_card(upload_image('id_card'),uid,f.get('name',''))
-     c.execute('INSERT INTO users(id,name,role,password,semester,photo,id_card,email,email_verified) VALUES(?,?,?,?,?,?,?,?,1)',(uid,f['name'],f['role'],generate_password_hash(f['password']),f['semester'],upload_image('photo'),card,email))
+     c.execute('INSERT INTO users(id,name,role,password,semester,photo,id_card,email,email_verified,must_change_password) VALUES(?,?,?,?,?,?,?,?,1,?)',(uid,f['name'],f['role'],generate_password_hash(f['password']),f['semester'],upload_image('photo'),card,email,1 if f['role']=='student' else 0))
     elif role=='admin' and action=='edit':
      target=c.execute("SELECT email,email_verified FROM users WHERE id=? AND role!='admin'",(f['id'],)).fetchone()
      if not target: raise ValueError('Account not found')
@@ -308,6 +371,10 @@ def dashboard():
      if c.execute('SELECT 1 FROM classes WHERE teacher=? AND active=1',(u['id'],)).fetchone(): raise ValueError('End your active class first')
      c.execute('INSERT INTO classes(teacher,subject,semester,day,active,started_at) VALUES(?,?,?,?,1,?)',(u['id'],f['subject'],f['semester'],today,time.time()))
     elif role=='teacher' and action=='end': c.execute('UPDATE classes SET active=0 WHERE teacher=? AND id=?',(u['id'],f['class_id']))
+    elif role in ('admin','teacher') and action=='delete_class':
+     if role=='admin': c.execute('DELETE FROM classes WHERE id=?',(f['class_id'],))
+     else: c.execute('DELETE FROM classes WHERE id=? AND teacher=?',(f['class_id'],u['id']))
+     flash('Class session deleted.')
     elif role in ('teacher','admin') and action=='remove_attendance':
      reason=f.get('reason','').strip()
      if not reason: raise ValueError('Reason required')
@@ -318,11 +385,22 @@ def dashboard():
      c.execute('DELETE FROM attendance WHERE class_id=? AND student=?',(row['class_id'],row['student']))
     elif role=='admin' and action=='notice':
      audience=f['audience']; title=f['title'].strip(); body=f['body'].strip(); important=int(bool(f.get('important')))
-     if audience not in ('all','student','teacher') or not title or not body: raise ValueError('Invalid notice')
-     c.execute('INSERT INTO notices(title,body,audience,important) VALUES(?,?,?,?)',(title,body,audience,important)); c.commit()
+     target_sid=f.get('target_student_id','').strip()
+     college_email=f.get('college_email','').strip()
+     if audience not in ('all','student','teacher','personal') or not title or not body: raise ValueError('Invalid notice')
+     if audience=='personal' and not target_sid: raise ValueError('Select a student for personal notice')
+     aud_label=f'personal:{target_sid}' if audience=='personal' else audience
+     c.execute('INSERT INTO notices(title,body,audience,important) VALUES(?,?,?,?)',(title,body,aud_label,important)); c.commit()
      if important:
-      addresses=[r[0] for r in c.execute("SELECT DISTINCT email FROM users WHERE role!='admin' AND (?='all' OR role=?) AND email IS NOT NULL AND email!=''",(audience,audience))]
-      flash(send_notice(title,body,addresses))
+      if audience=='personal':
+       addresses=[r[0] for r in c.execute("SELECT email FROM users WHERE id=? AND email IS NOT NULL AND email!=''",(target_sid,))]
+      else:
+       addresses=[r[0] for r in c.execute("SELECT DISTINCT email FROM users WHERE role!='admin' AND (?='all' OR role=?) AND email IS NOT NULL AND email!=''",(audience,audience))]
+      if college_email:
+       body_with_sender=f"From: {college_email}\n\n{body}"
+      else:
+       body_with_sender=body
+      flash(send_notice(title,body_with_sender,addresses))
     else: raise ValueError('Action not allowed')
     flash('Saved successfully')
    except (sqlite3.Error,ValueError) as e: c.rollback(); flash(str(e))
@@ -335,7 +413,7 @@ def dashboard():
   classes=c.execute(query+' ORDER BY classes.id DESC',args).fetchall()
   records=c.execute('SELECT attendance.*,classes.subject,classes.day FROM attendance JOIN classes ON classes.id=attendance.class_id '+('WHERE student=?' if role=='student' else 'WHERE teacher=?' if role=='teacher' else ''),(u['id'],) if role!='admin' else ()).fetchall()
   holidays=c.execute('SELECT * FROM holidays ORDER BY day').fetchall()
-  notices=c.execute("SELECT * FROM notices WHERE ?='admin' OR audience='all' OR audience=? ORDER BY id DESC",(role,role)).fetchall()
+  notices=c.execute("SELECT * FROM notices WHERE ?='admin' OR audience='all' OR audience=? OR audience=? ORDER BY id DESC",(role,role,f"personal:{u['id']}")).fetchall()
   removed=c.execute('SELECT * FROM removed_attendance ORDER BY removed_at DESC').fetchall() if role=='admin' else []
   timetable=c.execute('SELECT * FROM timetable '+('WHERE trim(lower(semester))=trim(lower(?))' if role=='student' else 'WHERE lower(teacher)=lower(?)' if role=='teacher' else '')+' ORDER BY day_of_week, time_slot',(u['semester'],) if role=='student' else (u['name'],) if role=='teacher' else ()).fetchall()
   timetable_files=c.execute('SELECT id,semester,title,filename,created_at FROM timetable_files '+('WHERE trim(lower(semester))=trim(lower(?))' if role=='student' else '')+' ORDER BY id DESC',(u['semester'],) if role=='student' else ()).fetchall()

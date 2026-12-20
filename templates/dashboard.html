@@ -423,10 +423,14 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
 
  {% if u.role=='admin' %}
  <section>
-  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (PDF / Image)</h2>
+  <h2><i data-lucide="upload" style="width:18px;height:18px;color:var(--primary)"></i> Upload Timetable (Class / Exam)</h2>
   <form method="post" enctype="multipart/form-data">
    <input type="hidden" name="csrf" value="{{csrf_token()}}">
    <input type="hidden" name="action" value="upload_timetable">
+   <select name="tt_type" required>
+    <option value="class">Class Timetable</option>
+    <option value="exam">Exam Timetable</option>
+   </select>
    <input name="semester" placeholder="Semester (e.g. 5)" required>
    <input name="title" placeholder="Title (e.g. Sem 5 Timetable)" required>
    <input type="file" name="timetable_file" accept=".pdf,image/*" required>
@@ -435,22 +439,53 @@ document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefau
  </section>
  {% endif %}
 
- <section>
-  <h2><i data-lucide="file-text" style="width:18px;height:18px;color:var(--primary)"></i> Uploaded Timetable Files</h2>
-  {% for tf in timetable_files %}
-   <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-    <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}} · {{tf.filename}}</span></div>
-    <div style="display:flex;gap:8px">
-     <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
-     {% if u.role=='admin' %}
-     <form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>
-     {% endif %}
+ <div class="grid-2">
+  <section>
+   <h2><i data-lucide="calendar-clock" style="width:18px;height:18px;color:var(--primary)"></i> Class Timetable</h2>
+   {% for tf in timetable_files if (tf.tt_type or 'class')=='class' %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+     <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}}</span></div>
+     <div style="display:flex;gap:8px">
+      <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
+      {% if u.role=='admin' %}<form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>{% endif %}
+     </div>
     </div>
-   </div>
-  {% else %}
-   <p class="muted">No timetable uploaded yet.</p>
-  {% endfor %}
+   {% else %}
+    <p class="muted">No class timetable uploaded yet.</p>
+   {% endfor %}
+  </section>
+
+  <section>
+   <h2><i data-lucide="file-check-2" style="width:18px;height:18px;color:#BE123C"></i> Exam Timetable</h2>
+   {% for tf in timetable_files if tf.tt_type=='exam' %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#FCE4EF;border:1px solid #F9A8D4;border-radius:12px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+     <div><strong>{{tf.title}}</strong> <span class="muted">· Sem {{tf.semester}}</span></div>
+     <div style="display:flex;gap:8px">
+      <a class="btn sm outline" target="_blank" href="/timetable-file/{{tf.id}}">View / Download</a>
+      {% if u.role=='admin' %}<form method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf_token()}}"><input type="hidden" name="action" value="delete_timetable_file"><input type="hidden" name="id" value="{{tf.id}}"><button class="danger sm">Delete</button></form>{% endif %}
+     </div>
+    </div>
+   {% else %}
+    <p class="muted">No exam timetable uploaded yet.</p>
+   {% endfor %}
+  </section>
+ </div>
+
+ {% if timetable %}
+ <section>
+  <h2><i data-lucide="list" style="width:18px;height:18px;color:var(--primary)"></i> Class Schedule (List View)</h2>
+  <div class="table-wrap">
+   <table>
+    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Semester</th></tr></thead>
+    <tbody>
+     {% for t in timetable %}
+     <tr><td><span class="badge purple">{{t.day_of_week}}</span></td><td>{{t.time_slot}}</td><td><strong>{{t.subject}}</strong></td><td>{{t.teacher}}</td><td>Sem {{t.semester}}</td></tr>
+     {% endfor %}
+    </tbody>
+   </table>
+  </div>
  </section>
+ {% endif %}
 </div>
 
 <!-- ==================== CAMPUS NOTICES ==================== -->

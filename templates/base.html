@@ -30,6 +30,37 @@
  --radius:16px;
  --radius-sm:10px;
 }
+html.dark{
+ --bg-main:#0F0B1E;
+ --bg-sidebar:#16112B;
+ --bg-header:#1B1536;
+ --bg-card:#1E173B;
+ --bg-white:#241C47;
+ --border:#352A63;
+ --text-primary:#F3EEFC;
+ --text-secondary:#B4A8D6;
+ --pastel-blue:#1E2A4A;
+ --pastel-green:#143326;
+ --pastel-pink:#3B1B2E;
+ --pastel-yellow:#3A2C14;
+ --shadow-sm:0 4px 14px rgba(0,0,0,.35);
+ --shadow-md:0 10px 28px rgba(0,0,0,.45);
+}
+html.dark input,html.dark select,html.dark textarea,html.dark .table-wrap,html.dark .dropdown-menu{background:#171230;color:var(--text-primary);border-color:var(--border)}
+html.dark [style*="background:#fff"],html.dark [style*="background: #fff"],html.dark [style*="background:#FFFFFF"],html.dark pre{background:var(--bg-white)!important;color:var(--text-primary)!important}
+html.dark [style*="background:#FCE4EF"]{background:#3B1B2E!important;border-color:#831843!important;color:#F3EEFC!important}
+html.dark [style*="background:#E4F8EA"]{background:#143326!important;border-color:#065F46!important;color:#F3EEFC!important}
+@keyframes rgbGlow{0%{box-shadow:0 0 14px rgba(124,58,237,.45)}33%{box-shadow:0 0 14px rgba(59,130,246,.45)}66%{box-shadow:0 0 14px rgba(236,72,153,.45)}100%{box-shadow:0 0 14px rgba(124,58,237,.45)}}
+html.dark section:hover,html.dark .stat-card:hover,html.dark .qa-btn:hover{animation:rgbGlow 4s infinite linear;border-color:#8B5CF6}
+html.dark .stat-icon{background:rgba(255,255,255,.1);color:#C4B5FD}
+html.dark .stat-card.purple{background:#2A1F4D}
+html.dark .badge.green{background:#143326;color:#6EE7B7}
+html.dark .badge.red{background:#3B1B2E;color:#FDA4AF}
+html.dark .badge.purple{background:#2D1F5E;color:#C4B5FD}
+html.dark .badge.blue{background:#1E2A4A;color:#93C5FD}
+html.dark .badge.yellow{background:#3A2C14;color:#FCD34D}
+html.dark tbody tr:hover{background:#251D4A}
+html.dark aside.sidebar{background:linear-gradient(180deg,#16112B 0%,#120D24 100%)}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Inter','Poppins',system-ui,-apple-system,sans-serif;background:var(--bg-main);color:var(--text-primary);min-height:100vh;-webkit-font-smoothing:antialiased}
 body.portal{display:flex;min-height:100vh}
@@ -216,6 +247,9 @@ summary{cursor:pointer;font-weight:600;color:var(--primary);font-size:13px}
   </div>
  </div>
  <div class="topbar-right">
+  <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light / Dark Mode">
+   <i data-lucide="moon" id="themeIcon"></i>
+  </button>
   <button type="button" class="icon-btn" onclick="location.hash='#notices'" title="Campus Notices">
    <i data-lucide="bell"></i>
    {% if notices is defined and notices %}<span class="dot"></span>{% endif %}
@@ -268,6 +302,11 @@ window.addEventListener('hashchange',()=>document.querySelectorAll('form[method=
 document.querySelectorAll("form[method=post]").forEach(f=>f.addEventListener("submit",()=>{let i=document.createElement("input");i.type="hidden";i.name="page";i.value=location.hash.slice(1)||"overview";f.appendChild(i)}));
 document.addEventListener('click',e=>{const dd=document.querySelector('.user-dropdown');if(dd&&!dd.contains(e.target))document.getElementById('userMenu')?.classList.remove('open');});
 (function(){
+ if(localStorage.getItem('campusTheme')==='dark')document.documentElement.classList.add('dark');
+ window.toggleTheme=function(){
+  const isDark=document.documentElement.classList.toggle('dark');
+  localStorage.setItem('campusTheme',isDark?'dark':'light');
+ };
  const sb=document.getElementById('sidebar');
  if(!sb)return;
  const saved=sessionStorage.getItem('sidebarScroll');

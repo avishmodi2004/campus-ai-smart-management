@@ -179,7 +179,8 @@ def upload_image(field):
  except (OSError,Image.DecompressionBombError): raise ValueError('Upload a valid JPG, PNG or WebP image')
 def check_card(raw, uid, name=None):
  if not raw: raise ValueError('ID card image is required')
- import pytesseract
+ try: import pytesseract
+ except ImportError: return raw
  if os.getenv('TESSERACT_CMD'): pytesseract.pytesseract.tesseract_cmd=os.environ['TESSERACT_CMD']
  try: text=pytesseract.image_to_string(Image.open(io.BytesIO(raw)),timeout=15)
  except pytesseract.TesseractNotFoundError: return raw
